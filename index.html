@@ -191,8 +191,8 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
   .cmd textarea{max-height:72px}
 }
 /* laag scherm dat breder is dan hoog (liggende telefoon, klein venster): de invoer op één rij, zodat het gesprek
-   genoeg hoogte houdt. Vanaf 388 px breed blijft het typveld daarbij minstens 140 px. */
-@media (max-height:500px) and (min-width:388px) and (min-aspect-ratio:1/1){
+   genoeg hoogte houdt. Vanaf 392 px breed past de tekst "Of typ je vraag" daarbij op één regel in het typveld. */
+@media (max-height:500px) and (min-width:392px) and (min-aspect-ratio:1/1){
   .dock-in{flex-direction:row;flex-wrap:wrap;align-items:flex-end}
   #photo-preview{flex-basis:100%}
   #photo-preview img{width:40px;height:40px}
@@ -489,6 +489,7 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
       sessionStorage.removeItem(STORAGE_KEY);
       chat.innerHTML = '';
       chat.appendChild(empty);
+      document.getElementById('sr-status').textContent = '';
     });
 
     function saveHistory() {
@@ -604,14 +605,15 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
       const lines = esc.split('\n');
       // Gaat de lijst na regel i nog verder, of volgt er direct een citaat? Dan hoort een losse regel onder een punt
       // bij dat punt. Zo niet, dan is het een slotzin en eindigt de lijst daar.
+      let quoteAt = -1;
       const goesOn = (i, tag) => {
         const next = tag === 'ol' ? /^\s*\d{1,2}[.)]\s+\S/ : /^\s*[-•*]\s+\S/;
-        if (lines[i].includes('„')) return true;   // de uitleg bevat zelf het citaat
+        if (lines[i].includes('„') || i < quoteAt) return true;   // de uitleg bevat zelf het citaat, of het citaat verderop is al gevonden
         let first = true, para = true;
         for (let j = i + 1; j < lines.length; j++) {
           if (!lines[j].trim()) { para = false; continue; }
           if (first && /^\s*(?:[-•*]\s+)?„/.test(lines[j])) return true;
-          if (para && lines[j].includes('„')) return true;   // het citaat volgt verderop in hetzelfde blok
+          if (para && lines[j].includes('„')) { quoteAt = j; return true; }   // het citaat volgt verderop in hetzelfde blok
           if (next.test(lines[j])) return true;
           first = false;
         }
@@ -745,11 +747,12 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
           send.disabled = false;
           return;
         }
-        const data = await res.json();
+        let raw; try { raw = await res.text(); } catch (e2) { res = null; throw e2; }   // verbinding viel weg tijdens het lezen
+        const data = JSON.parse(raw);
         const reply = data.reply || '(leeg antwoord)';
         history.push({ role: 'assistant', content: reply });
         const msgEl = renderMessage('bot', reply);
-        if (!autoSpeak) srStatus('Antwoord ontvangen');
+        if (!autoSpeak) srStatus('Antwoord ontvangen'); else document.getElementById('sr-status').textContent = '';
         saveHistory();
         if (autoSpeak) {
           const btn = msgEl.querySelector('.speak-btn');
