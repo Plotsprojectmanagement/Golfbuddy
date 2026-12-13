@@ -145,6 +145,12 @@ tr.tap{cursor:pointer}
 .fig{margin:0;position:relative}
 .art{display:block;width:100%;height:auto;border-radius:12px}
 .fig small{display:block;font-size:12px;color:var(--muted);text-align:right;margin-top:2px}
+.logotile{display:flex;align-items:center;justify-content:center;height:124px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:16px}
+.logotile.d{background:#1E6B43;border-color:#1E6B43}
+.logotile img{max-width:100%;max-height:100%;object-fit:contain}
+.logocap{display:flex;flex-direction:column;gap:1px;margin-top:8px}
+.logocap b{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.logocap span{font-size:15px;color:var(--muted)}
 .bancap{position:absolute;left:14px;right:14px;bottom:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:1px}
 .bancap b{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
 .bancap span{font-size:14px}
@@ -620,7 +626,16 @@ function courseArt(key){
     '<path d="M0,106 Q120,' + f1(90 + R() * 8) + ' 240,102 T360,100 V130 H0Z" fill="#2F7A48"/><rect y="84" width="360" height="46" fill="#0B2415" opacity=".28"/></g>';
   return s + '</svg>';
 }
-function banner(key, title, sub){ return '<figure class="fig">' + courseArt(key) + '<figcaption class="bancap"><b>' + esc(title) + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</figcaption></figure>'; }
+/* clublogo's: [trefwoord in de baannaam, bestand, ondergrond: w = wit, d = donkergroen voor witte logo's]. Zonder logo blijft het sfeerbeeld. */
+var LOGOS = [['Lage Vuursche','lagevuursche.svg','d'],['Amsteldijk','amsteldijk.webp','d'],['Zaanse','zaanse.png','w'],['Bentwoud','bentwoud.svg','w'],['Delfland','delfland.png','d'],
+  ['Zeegersloot','zeegersloot.svg','w'],['Haarlemmermeersche','hgc.png','w'],['Liemeer','liemeer.png','w'],['Sluispolder','sluispolder.png','w'],['Spandersbosch','spandersbosch.svg','w']];
+function logoFor(name){ name = String(name).toLowerCase(); for (var i = 0; i < LOGOS.length; i++) if (name.indexOf(LOGOS[i][0].toLowerCase()) >= 0) return LOGOS[i]; return null; }
+function banner(key, title, sub){
+  var L = logoFor(key);
+  if (L) return '<figure class="fig"><div class="logotile ' + L[2] + '"><img src="/logos/' + L[1] + '" alt="Logo ' + esc(L[0]) + '"></div><figcaption class="logocap"><b>' + esc(title) + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</figcaption></figure>';
+  return sfeerBanner(key, title, sub);
+}
+function sfeerBanner(key, title, sub){ return '<figure class="fig">' + courseArt(key) + '<figcaption class="bancap"><b>' + esc(title) + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</figcaption></figure>'; }
 
 /* ---------- schermen ---------- */
 /* keuzelijst met banen; banen van dezelfde club ("Club - lus") staan bij elkaar onder de clubnaam */
