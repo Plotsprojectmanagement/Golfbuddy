@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golfscore</title>
+<meta name="description" content="Golfscore: scorekaart voor op de golfbaan met stembediening, Stableford, medespelers en statistieken.">
+<meta name="theme-color" content="#1E6B43">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout-idee: één smalle kolom voor de telefoon, leesbaar in zonlicht; het cijfer van de hole is het grootste element,
+   de microfoon de grootste knop. Scores krijgen de tekens van een papieren scorekaart: cirkel = onder par, vierkant = boven par. */
+:root{
+  --bg:#F2F4EF; --surface:#FFFFFF; --ink:#14231B; --muted:#56655C; --line:#D3DAD0;
+  --accent:#1E6B43; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF;
+  --under:#B3261E; --over:#1F4E8C; --alert:#B3261E;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1512; --surface:#17211C; --ink:#EAF0EA; --muted:#9DABA2; --line:#2C3B33;
+    --accent:#5FC48A; --accent-ink:#08130D; --accent-soft:#1D3528;
+    --under:#FF8F80; --over:#8FBAF3; --alert:#FF8F80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1512; --surface:#17211C; --ink:#EAF0EA; --muted:#9DABA2; --line:#2C3B33;
+  --accent:#5FC48A; --accent-ink:#08130D; --accent-soft:#1D3528;
+  --under:#FF8F80; --over:#8FBAF3; --alert:#FF8F80;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;padding:0 16px 48px;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;align-items:center;gap:12px;max-width:520px;margin:0 auto;padding:12px 16px 4px}
+.brand{font-family:var(--display);font-weight:700;font-size:22px;letter-spacing:.02em;text-transform:uppercase;color:var(--accent)}
+.chip{font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-left:auto;white-space:nowrap}
+h2{font-family:var(--display);font-weight:600;font-size:20px;letter-spacing:.03em;text-transform:uppercase;margin:0;text-wrap:balance}
+.sec{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.muted{color:var(--muted);font-size:15px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 16px;font-weight:600;min-height:48px}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--alert);border-color:var(--alert)}
+.btn.wide{width:100%}
+a.btn{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;color:inherit}
+a.btn.share{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.link{border:0;background:none;color:var(--accent);font-weight:600;padding:10px 0;min-height:44px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--muted)}
+.field input{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:46px;font-size:17px;width:100%}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:16px}
+.check input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin-top:1px}
+
+/* banenlijst */
+.pick{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;min-height:60px}
+.pick[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.pick .ord{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:18px}
+.pick[aria-pressed="true"] .ord{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pick b{display:block;font-weight:600;overflow-wrap:anywhere}
+.edit{border:0;background:none;color:var(--accent);font-weight:600;min-height:44px;padding:0 4px}
+.list{display:flex;flex-direction:column;gap:8px}
+.selrow{display:flex;align-items:center;gap:10px}
+.selrow select{flex:1;min-width:0;min-height:48px;font-size:17px}
+.hist{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 2px;min-height:56px}
+.hist:last-child{border-bottom:0}
+.hist .num{font-family:var(--display);font-weight:600;font-size:26px;font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+
+/* speelscherm */
+.bar{display:flex;align-items:center;gap:8px}
+.bar-t{flex:1;min-width:0;text-align:center;font-size:15px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hole{display:flex;align-items:center;gap:8px}
+.hole-mid{flex:1;text-align:center}
+.hole-n{font-family:var(--display);font-weight:700;font-size:44px;line-height:1;text-transform:uppercase;letter-spacing:.01em}
+.hole-n small{font-size:18px;font-weight:500;color:var(--muted);text-transform:none}
+.hole-meta{color:var(--muted);font-size:16px;margin-top:4px}
+.arrow{flex:none;width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:30px;line-height:1;font-family:var(--display)}
+.score{display:flex;flex-direction:column;align-items:center;gap:6px}
+.big{font-family:var(--display);font-weight:700;font-size:112px;line-height:1;min-width:1.5em;height:1.5em;display:grid;place-items:center;font-variant-numeric:tabular-nums;border:4px solid transparent}
+.big.b1,.big.b2{border-color:var(--under);border-radius:50%;color:var(--under)}
+.big.o1,.big.o2{border-color:var(--over);color:var(--over)}
+.big.b2{outline:4px solid var(--under);outline-offset:5px}
+.big.o2{outline:4px solid var(--over);outline-offset:5px}
+.big.none{color:var(--muted)}
+.score-lab{font-size:17px;font-weight:600;min-height:1.4em;text-align:center}
+.voice{display:flex;flex-direction:column;gap:10px}
+.mic{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;border-radius:34px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:19px;padding:10px 20px}
+.mic svg{width:28px;height:28px;flex:none}
+.mic.on{background:var(--alert);color:#fff;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--alert) 22%,transparent)}}
+@media (prefers-reduced-motion: reduce){.mic.on{animation:none}}
+.heard{min-height:2.8em;font-size:16px;text-align:center}
+.heard .said{color:var(--muted);font-style:italic}
+.heard .ok{font-weight:600}
+.heard .bad{color:var(--alert);font-weight:600}
+.cmd{display:flex;gap:8px}
+.cmd input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;min-height:48px}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pad button{min-height:58px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-family:var(--display);font-weight:600;font-size:28px}
+.pad button.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pad button.txt{font-family:var(--body);font-size:16px}
+.step{display:flex;align-items:center;gap:12px}
+.step button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:24px;line-height:1}
+.step output{font-family:var(--display);font-weight:600;font-size:28px;min-width:1.2em;text-align:center;font-variant-numeric:tabular-nums}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.strip button{flex:none;width:44px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.strip button.cur{border-color:var(--accent);border-width:2px}
+.strip small{font-size:12px;color:var(--muted)}
+.strip span{font-family:var(--display);font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}
+.tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tot div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
+.tot b{display:block;font-family:var(--display);font-weight:700;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tot span{font-size:13px;color:var(--muted)}
+details{font-size:15px;color:var(--muted)}
+details summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;display:flex;align-items:center}
+details ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+details q{color:var(--ink);font-weight:500}
+
+/* scorekaart */
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+tr.sub td{background:var(--accent-soft);font-weight:600}
+tr.tap{cursor:pointer}
+.mk{display:inline-grid;place-items:center;min-width:1.8em;height:1.8em;font-family:var(--display);font-weight:600;font-size:20px;border:2px solid transparent}
+.mk.b1,.mk.b2{border-color:var(--under);border-radius:50%;color:var(--under)}
+.mk.o1,.mk.o2{border-color:var(--over);color:var(--over)}
+.mk.b2{outline:2px solid var(--under);outline-offset:2px}
+.mk.o2{outline:2px solid var(--over);outline-offset:2px}
+
+table.kv td:first-child{text-align:left;padding-left:12px}
+table.kv td:last-child{text-align:right;padding-right:12px;font-weight:600}
+/* baan bewerken */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--surface);min-width:46px;min-height:44px;font-weight:600;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg.fw button{min-width:0;padding:0 11px;font-size:15px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.hrow{display:grid;grid-template-columns:44px 1fr 84px;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.hrow:last-child{border-bottom:0}
+.hrow .hn{font-family:var(--display);font-weight:700;font-size:22px}
+.hrow input{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px;min-height:44px;text-align:center}
+.hhead{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+/* spelers */
+select{font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;min-height:44px;max-width:100%}
+.plc{display:flex;flex-direction:column;gap:10px}
+.plg{display:grid;grid-template-columns:1fr 96px;gap:10px}
+.phl{font-size:15px;font-weight:600}
+.chipbtn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px}
+.prow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 12px;min-height:66px}
+.prow[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.prow b{display:block;font-size:19px;overflow-wrap:anywhere}
+.prow .mk{font-size:30px;flex:none}
+.trow{display:grid;grid-template-columns:1fr 70px 64px 36px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.trow:last-child{border-bottom:0}
+.trow input{width:100%;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px;min-height:44px}
+</style>
+</head>
+<body>
+<header class="top"><span class="brand">Golfscore</span><span class="chip" id="sync">Op dit toestel</span></header>
+<main class="wrap" id="app"></main>
+
+<script>
+"use strict";
+/* ---------- gegevens ---------- */
+var LS = 'golfscore.v1';
+var state = { courses:{}, rounds:{}, settings:{ keep:false, speak:false, hi:null, tee:'', myName:'Ik' } };
+try {
+  var saved = JSON.parse(localStorage.getItem(LS) || 'null');
+  if (saved) {
+    state.courses = saved.courses || {};
+    state.rounds = saved.rounds || {};
+    state.settings = Object.assign(state.settings, saved.settings || {});
+  }
+} catch (e) {}
+function persistLocal(){ try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+
+/* een ronde heeft spelers; rondes uit de eerste versie (één speler) worden hier omgezet */
+function normRound(r){
+  if (!r.players) {
+    r.players = [{ name:'Ik', hi:null, tee:'', ph:r.hcp == null ? null : r.hcp, scores:r.scores || [], putts:r.putts || [] }];
+    delete r.scores; delete r.putts; delete r.hcp;
+  }
+  if (r.sel == null || r.sel >= r.players.length) r.sel = 0;
+  return r;
+}
+Object.keys(state.rounds).forEach(function(k){ if (state.rounds[k] && state.rounds[k].holes) normRound(state.rounds[k]); });
+
+
+/* vaste banen: ook zichtbaar zonder account. Wat in het account of op het toestel staat, gaat voor. */
+var BUILTIN = [["c-lage-vuursche","De Lage Vuursche","444343454445434534",[9,3,15,11,13,17,1,5,7,14,2,10,18,12,4,6,16,8],[["Wit heren",75.2,145],["Geel heren",74.3,146],["Geel dames",80.1,156],["Blauw heren",71.4,139],["Blauw dames",77.7,148],["Rood heren",67.8,131],["Rood dames",73.4,138]]],["c-naarderbos","Golfpark Naarderbos","443443554435435434",[13,9,15,5,3,17,7,11,1,12,16,6,2,18,4,8,14,10],[["Wit heren",71.1,131],["Geel heren",69.5,121],["Geel dames",75.4,138],["Blauw heren",67.8,112],["Blauw dames",72.4,131],["Rood heren",66.2,107],["Rood dames",71,120],["Oranje heren",63.4,108],["Oranje dames",68.1,110]]],["c-nunspeet-noord","Het Rijk van Nunspeet - Noord","435444354",[10,18,6,14,4,2,12,8,16],[["Wit heren",36.4,129],["Geel heren",36,126],["Geel dames",38.9,144],["Blauw heren",35.2,123],["Blauw dames",38.05,127],["Rood heren",34.25,115],["Rood dames",36.75,127],["Oranje heren",31.95,106],["Oranje dames",34,110]]],["c-nunspeet-oost-n","Het Rijk van Nunspeet - Oost (met Noord)","543544344",[9,17,15,5,13,1,11,7,3],[["Wit heren",35.9,133],["Geel heren",35.5,132],["Geel dames",38.2,136],["Blauw heren",34.5,125],["Blauw dames",37.05,141],["Rood heren",33.35,123],["Rood dames",36.35,121],["Oranje heren",31.15,110],["Oranje dames",32.8,110]]],["c-nunspeet-oost-z","Het Rijk van Nunspeet - Oost (met Zuid)","543544344",[10,18,16,6,14,2,12,8,4],[["Wit heren",35.9,133],["Geel heren",35.5,132],["Geel dames",38.2,136],["Blauw heren",34.5,125],["Blauw dames",37.05,141],["Rood heren",33.35,123],["Rood dames",36.35,121],["Oranje heren",31.15,110],["Oranje dames",32.8,110]]],["c-nunspeet-zuid","Het Rijk van Nunspeet - Zuid","453444435",[13,7,17,3,1,15,9,11,5],[["Wit heren",36.8,133],["Geel heren",36.1,132],["Geel dames",39.1,146],["Blauw heren",35.4,125],["Blauw dames",38.25,131],["Rood heren",34.05,123],["Rood dames",37.05,135],["Oranje heren",31.05,110],["Oranje dames",32.7,110]]],["c-amsteldijk","Golf Amsteldijk","345354343",[9,1,7,11,13,15,3,17,5],[["Wit heren",33.8,125],["Geel heren",33,119],["Geel dames",35.4,126],["Rood heren",31.7,112],["Rood dames",34.2,120],["Oranje heren",30.2,99],["Oranje dames",31.5,104]]],["c-hogedijk-bh","De Hoge Dijk - Bullewijk + Holendrecht","443534354454343445",[17,9,15,3,11,1,13,5,7,16,8,4,14,2,18,12,6,10],[["Wit heren",73.2,132],["Geel heren",70.8,135],["Geel dames",77.4,140],["Blauw heren",67.9,128],["Blauw dames",73.6,132],["Rood heren",66.9,116],["Rood dames",71.3,128],["Oranje heren",64.5,107],["Oranje dames",68.5,117]]],["c-hogedijk-abcoude","De Hoge Dijk - Abcoude (par 3/4)","344433343",[15,3,7,5,9,13,17,1,11],[["Geel heren",29.4,95],["Geel dames",31.3,103],["Rood heren",28.3,87],["Rood dames",29.9,97],["Oranje heren",27.4,85],["Oranje dames",28.9,89]]],["c-zaanse","De Zaanse","435444534435435434",[9,11,13,17,7,5,3,15,1,8,18,12,6,14,2,10,16,4],[["Wit heren",72,135],["Geel heren",70.2,132],["Geel dames",76.9,146],["Blauw heren",68.3,129],["Blauw dames",74.2,132],["Rood heren",66.4,124],["Rood dames",71.3,126],["Oranje heren",62.7,108],["Oranje dames",65.5,119]]],["c-bentwoud-oz","Golfbaan Bentwoud - Oostwoud + Zuidwoud","444343445443435544",[14,4,12,16,6,8,18,2,10,1,11,15,7,3,17,13,9,5],[["Wit heren",73.8,137],["Geel heren",72,134],["Geel dames",78.1,146],["Blauw heren",69.4,128],["Blauw dames",75.2,139],["Rood heren",67.3,123],["Rood dames",73,131],["Oranje heren",65.2,115],["Oranje dames",70,122]]],["c-bentwoud-zw","Golfbaan Bentwoud - Zuidwoud + Westwoud","443435544443444435",[1,11,15,7,3,17,13,9,5,4,8,18,6,14,10,12,2,16],[["Wit heren",74.2,138],["Geel heren",72.4,133],["Geel dames",78.6,145],["Blauw heren",69.3,131],["Blauw dames",75.2,140],["Rood heren",67.3,120],["Rood dames",72.8,128],["Oranje heren",65.2,110],["Oranje dames",69.6,120]]],["c-bentwoud-wo","Golfbaan Bentwoud - Westwoud + Oostwoud","443444435444343445",[3,7,17,5,13,9,11,1,15,14,4,12,16,6,8,18,2,10],[["Wit heren",72.1,132],["Geel heren",70.6,128],["Geel dames",76.4,139],["Blauw heren",68.5,125],["Blauw dames",73.9,132],["Rood heren",66.5,118],["Rood dames",71.6,125],["Oranje heren",65.1,112],["Oranje dames",69,117]]],["c-bentwoud-o","Golfbaan Bentwoud - Oostwoud","444343445",[14,4,12,16,6,8,18,2,10],[["Wit heren",35.9,131],["Geel heren",35.1,129],["Geel dames",38,139],["Blauw heren",34.3,123],["Blauw dames",37,132],["Rood heren",33.3,121],["Rood dames",35.9,128],["Oranje heren",32.5,117],["Oranje dames",34.7,118]]],["c-bentwoud-z","Golfbaan Bentwoud - Zuidwoud","443435544",[1,11,15,7,3,17,13,9,5],[["Wit heren",37.9,144],["Geel heren",36.9,139],["Geel dames",40.2,153],["Blauw heren",35.1,133],["Blauw dames",38.3,148],["Rood heren",34.1,125],["Rood dames",37.1,135],["Oranje heren",32.8,112],["Oranje dames",35.3,126]]],["c-bentwoud-w","Golfbaan Bentwoud - Westwoud","443444435",[3,7,17,5,13,9,11,1,15],[["Wit heren",36.3,133],["Geel heren",35.5,126],["Geel dames",38.5,138],["Blauw heren",34.2,128],["Blauw dames",37,132],["Rood heren",33.3,115],["Rood dames",35.7,122],["Oranje heren",32.6,107],["Oranje dames",34.3,115]]],["c-delfland-rg","Golfbaan Delfland - Rood + Geel","454344345434445345",[15,13,5,9,3,1,17,7,11,6,18,2,16,10,4,14,8,12],[["Wit heren",71.1,127],["Geel heren",69.6,122],["Geel dames",75.3,135],["Blauw heren",67.4,112],["Blauw dames",72.5,130],["Rood heren",65.8,102],["Rood dames",70.1,123],["Oranje heren",62.7,105],["Oranje dames",66.2,102]]],["c-delfland-rb","Golfbaan Delfland - Rood + Blauw","454344345453444544",[15,13,5,9,3,1,17,7,11,16,10,2,14,12,8,4,6,18],[["Wit heren",71.6,124],["Geel heren",70.3,124],["Geel dames",76.4,133],["Blauw heren",67.2,114],["Blauw dames",72.9,128],["Rood heren",66,107],["Rood dames",71.1,120],["Oranje heren",63,100],["Oranje dames",66.3,109]]],["c-delfland-gb","Golfbaan Delfland - Geel + Blauw","434445345453444544",[6,18,2,16,10,4,14,8,12,15,9,1,13,11,7,3,5,17],[["Wit heren",71.6,130],["Geel heren",70.4,123],["Geel dames",76.4,139],["Blauw heren",67.6,117],["Blauw dames",73.5,133],["Rood heren",66,110],["Rood dames",71.2,122],["Oranje heren",63,104],["Oranje dames",66.7,113]]],["c-delfland-r","Golfbaan Delfland - Rood","454344345",[15,13,5,9,3,1,17,7,11],[["Wit heren",35.1,120],["Geel heren",34.8,123],["Geel dames",37.6,128],["Blauw heren",34.1,114],["Blauw dames",36.8,127],["Rood heren",32.9,99],["Rood dames",35,121],["Oranje heren",32,100],["Oranje dames",33.9,109]]],["c-delfland-g","Golfbaan Delfland - Geel","434445345",[6,18,2,16,10,4,14,8,12],[["Wit heren",35.6,133],["Geel heren",34.9,120],["Geel dames",37.7,143],["Blauw heren",33.9,115],["Blauw dames",36.5,134],["Rood heren",32.9,104],["Rood dames",35.1,126],["Oranje heren",31.3,108],["Oranje dames",33.3,106]]],["c-delfland-b","Golfbaan Delfland - Blauw","453444544",[15,9,1,13,11,7,3,5,17],[["Wit heren",36.1,125],["Geel heren",35.6,124],["Geel dames",38.8,137],["Blauw heren",33.8,119],["Blauw dames",37,131],["Rood heren",33.1,115],["Rood dames",36.1,119],["Oranje heren",31.7,101],["Oranje dames",33.5,120]]],["c-zeegersloot","Golfclub Zeegersloot - Griend + Heuvel","444543435443543435",[11,1,3,7,9,15,13,17,5,2,12,16,6,10,18,8,14,4],[["Wit heren",71.5,132],["Geel heren",70.1,129],["Geel dames",76.4,136],["Blauw heren",67.8,118],["Blauw dames",72.7,128],["Rood heren",66.4,114],["Rood dames",71.1,127],["Oranje heren",63.8,108],["Oranje dames",67.9,123]]],["c-zeegersloot-park","Golfclub Zeegersloot - Parkbaan (par 3)","333333333",[5,11,15,7,1,9,17,13,3],[["Geel heren",27.2,75],["Rood dames",28.3,81]]],["c-hgc-lely","Haarlemmermeersche - Leeghwater + Lynden","543444534443455435",[5,11,15,13,1,3,7,17,9,8,18,10,4,16,12,2,14,6],[["Wit heren",73.1,140],["Geel heren",72.6,132],["Geel dames",78.2,146],["Blauw heren",70.5,126],["Blauw dames",76.1,142],["Rood heren",68,122],["Rood dames",73.9,131],["Oranje heren",64.3,116],["Oranje dames",68.9,118]]],["c-hgc-lecr","Haarlemmermeersche - Leeghwater + Cruquius","543444534444543533",[5,11,15,13,1,3,7,17,9,12,14,6,8,2,18,4,10,16],[["Wit heren",71.4,132],["Geel heren",70.4,130],["Geel dames",76,136],["Blauw heren",68.4,122],["Blauw dames",74.1,134],["Rood heren",66.3,118],["Rood dames",71.7,130],["Oranje heren",63.2,111],["Oranje dames",67,116]]],["c-hgc-crly","Haarlemmermeersche - Cruquius + Lynden","444543533443455435",[11,13,5,7,1,17,3,9,15,8,18,10,4,16,12,2,14,6],[["Wit heren",70.9,136],["Geel heren",70.5,126],["Geel dames",75.6,143],["Blauw heren",68.4,117],["Blauw dames",73.6,140],["Rood heren",66.4,113],["Rood dames",71.8,128],["Oranje heren",62.9,115],["Oranje dames",67.3,115]]],["c-hgc-le","Haarlemmermeersche - Leeghwater","543444534",[5,11,15,13,1,3,7,17,9],[["Wit heren",36.8,137],["Geel heren",36.3,137],["Geel dames",39.3,139],["Blauw heren",35.2,132],["Blauw dames",38.3,137],["Rood heren",34,126],["Rood dames",36.9,133],["Oranje heren",32.3,113],["Oranje dames",34.3,119]]],["c-hgc-ly","Haarlemmermeersche - Lynden","443455435",[7,17,9,3,15,11,1,13,5],[["Wit heren",36.3,144],["Geel heren",36.4,128],["Geel dames",38.9,153],["Blauw heren",35.3,122],["Blauw dames",37.9,147],["Rood heren",34.1,117],["Rood dames",37,129],["Oranje heren",32,119],["Oranje dames",34.6,117]]],["c-hgc-cr","Haarlemmermeersche - Cruquius","444543533",[11,13,5,7,1,17,3,9,15],[["Wit heren",34.7,127],["Geel heren",34.1,125],["Geel dames",36.7,134],["Blauw heren",33.2,113],["Blauw dames",35.8,133],["Rood heren",32.4,109],["Rood dames",34.9,127],["Oranje heren",31,109],["Oranje dames",32.8,114]]],["c-liemeer-toren","Liemeer - Championship (Torenbaan)","534445344454434534",[10,16,4,14,2,8,18,12,6,1,11,15,5,17,3,7,13,9],[["Wit heren",72.8,137],["Geel heren",70.9,131],["Geel dames",77.2,141],["Blauw heren",69.2,128],["Blauw dames",75.6,135],["Rood heren",66.5,115],["Rood dames",71.5,136],["Oranje heren",63.5,104],["Oranje dames",66.3,118]]],["c-liemeer-boven","Liemeer - Bovenlanden","333443344",[13,9,11,5,1,17,15,7,3],[["Geel heren",28.6,96],["Geel dames",30.5,102],["Rood heren",27.9,81],["Rood dames",29.2,98],["Oranje heren",26.8,79],["Oranje dames",28.1,83]]],["c-rijswijkse","Rijswijkse Golfclub","445434443443445345",[11,13,7,1,15,9,3,5,17,18,4,16,12,2,8,14,6,10],[["Wit heren",72.3,134],["Geel heren",70.9,131],["Geel dames",77.3,139],["Blauw heren",69.3,121],["Blauw dames",75.2,133],["Rood heren",67.6,118],["Rood dames",73.2,130],["Oranje heren",63.4,101],["Oranje dames",66.2,120]]],["c-sluispolder","Golfbaan Sluispolder","544435434354453444",[6,12,2,8,18,14,16,10,4,17,11,1,9,5,15,3,13,7],[["Wit heren",73.2,134],["Geel heren",71.7,128],["Geel dames",78,143],["Blauw heren",69.3,116],["Blauw dames",74.3,129],["Rood heren",67.9,114],["Rood dames",72.6,130],["Oranje heren",65.6,106],["Oranje dames",70.2,117]]],["c-spandersbosch-bosch","Spandersbosch - Boschbaan","334434434",[17,11,7,5,15,3,1,13,9],[["Geel heren",32.6,130],["Geel dames",34.5,140],["Rood heren",30.7,111],["Rood dames",32.7,119],["Oranje heren",28.2,102],["Oranje dames",29.6,106]]],["c-hogedijk-b","De Hoge Dijk - Bullewijk","443534354",[17,9,15,3,11,1,13,5,7],[["Wit heren",36.8,128],["Geel heren",35.2,135],["Geel dames",38.5,143],["Blauw heren",33.5,132],["Blauw dames",36.8,135],["Rood heren",32.9,118],["Rood dames",35.4,127],["Oranje heren",32.1,109],["Oranje dames",34.2,119]]],["c-hogedijk-h","De Hoge Dijk - Holendrecht","454343445",[16,8,4,14,2,18,12,6,10],[["Wit heren",36.4,137],["Geel heren",35.7,134],["Geel dames",39,137],["Blauw heren",34.5,123],["Blauw dames",36.9,130],["Rood heren",34,114],["Rood dames",36,129],["Oranje heren",32.4,105],["Oranje dames",34.3,115]]],["c-zaanse-1","De Zaanse - holes 1-9","435444534",[9,11,13,17,7,5,3,15,1],[["Wit heren",36.7,142],["Geel heren",35.9,133],["Geel dames",39.1,150],["Blauw heren",35.2,134],["Blauw dames",38.4,143],["Rood heren",33.5,125],["Rood dames",36,131],["Oranje heren",31.7,112],["Oranje dames",33.2,118]]],["c-zaanse-2","De Zaanse - holes 10-18","435435434",[8,18,12,6,14,2,10,16,4],[["Wit heren",35.3,128],["Geel heren",34.4,132],["Geel dames",37.9,142],["Blauw heren",33.2,123],["Blauw dames",35.9,121],["Rood heren",32.9,123],["Rood dames",35.4,122],["Oranje heren",31.1,102],["Oranje dames",32.4,119]]],["c-zeegersloot-g","Golfclub Zeegersloot - Griend","444543435",[11,1,3,7,9,15,13,17,5],[["Wit heren",36.8,137],["Geel heren",36,132],["Geel dames",39.2,145],["Blauw heren",35.1,121],["Blauw dames",37.5,137],["Rood heren",34.3,117],["Rood dames",36.6,134],["Oranje heren",32.5,116],["Oranje dames",34.9,131]]],["c-zeegersloot-h","Golfclub Zeegersloot - Heuvel","443543435",[2,12,16,6,10,18,8,14,4],[["Wit heren",34.8,128],["Geel heren",34.2,126],["Geel dames",37.2,128],["Blauw heren",32.7,116],["Blauw dames",35.3,121],["Rood heren",32.1,110],["Rood dames",34.6,120],["Oranje heren",31.3,101],["Oranje dames",33.1,116]]],["c-liemeer-toren-1","Liemeer - Championship holes 1-9","534445344",[10,16,4,14,2,8,18,12,6],[["Wit heren",36,137],["Geel heren",34.9,132],["Geel dames",38.4,139],["Blauw heren",34.5,135],["Blauw dames",38,135],["Rood heren",33.2,111],["Rood dames",35.5,136],["Oranje heren",32,97],["Oranje dames",33.2,116]]],["c-liemeer-toren-2","Liemeer - Championship holes 10-18","454434534",[1,11,15,5,17,3,7,13,9],[["Wit heren",36.8,138],["Geel heren",36,130],["Geel dames",38.8,142],["Blauw heren",34.7,120],["Blauw dames",37.6,135],["Rood heren",33.3,121],["Rood dames",36,137],["Oranje heren",31.6,111],["Oranje dames",33.2,120]]],["c-sluispolder-1","Golfbaan Sluispolder - holes 1-9","544435434",[6,12,2,8,18,14,16,10,4],[["Wit heren",36.3,133],["Geel heren",35.4,129],["Geel dames",38.6,139],["Blauw heren",34.3,117],["Blauw dames",36.7,127],["Rood heren",33.6,110],["Rood dames",35.9,129],["Oranje heren",32.6,101],["Oranje dames",34.6,112]]],["c-sluispolder-2","Golfbaan Sluispolder - holes 10-18","354453444",[17,11,1,9,5,15,3,13,7],[["Wit heren",36.9,135],["Geel heren",36.3,126],["Geel dames",39.5,147],["Blauw heren",35.1,115],["Blauw dames",37.6,132],["Rood heren",34.3,118],["Rood dames",36.8,130],["Oranje heren",33.2,110],["Oranje dames",35.6,122]]],["c-rijswijkse-1","Rijswijkse Golfclub - holes 1-9","445434443",[11,13,7,1,15,9,3,5,17],[["Wit heren",35.7,134],["Geel heren",35,131],["Geel dames",38.2,139],["Blauw heren",34.2,121],["Blauw dames",37.1,133],["Rood heren",33.3,118],["Rood dames",36.1,130],["Oranje heren",31.2,101],["Oranje dames",32.6,120]]],["c-rijswijkse-2","Rijswijkse Golfclub - holes 10-18","443445345",[18,4,16,12,2,8,14,6,10],[["Wit heren",36.7,134],["Geel heren",36,131],["Geel dames",39.2,139],["Blauw heren",35.2,121],["Blauw dames",38.1,133],["Rood heren",34.3,118],["Rood dames",37.1,130],["Oranje heren",32.2,101],["Oranje dames",33.6,120]]],["c-naarderbos-1","Golfpark Naarderbos - holes 1-9","443443554",[13,9,15,5,3,17,7,11,1],[["Wit heren",36.1,131],["Geel heren",35.3,121],["Geel dames",38.2,138],["Blauw heren",34.4,112],["Blauw dames",36.7,131],["Rood heren",33.6,107],["Rood dames",36,120],["Oranje heren",32.2,108],["Oranje dames",34.6,110]]],["c-naarderbos-2","Golfpark Naarderbos - holes 10-18","435435434",[12,16,6,2,18,4,8,14,10],[["Wit heren",35.1,131],["Geel heren",34.3,121],["Geel dames",37.2,138],["Blauw heren",33.4,112],["Blauw dames",35.7,131],["Rood heren",32.6,107],["Rood dames",35,120],["Oranje heren",31.2,108],["Oranje dames",33.6,110]]],["c-lage-vuursche-1","De Lage Vuursche - holes 1-9","444343454",[9,3,15,11,13,17,1,5,7],[["Wit heren",37.1,145],["Geel heren",36.7,146],["Geel dames",39.6,156],["Blauw heren",35.2,139],["Blauw dames",38.4,148],["Rood heren",33.4,131],["Rood dames",36.2,138]]],["c-lage-vuursche-2","De Lage Vuursche - holes 10-18","445434534",[14,2,10,18,12,4,6,16,8],[["Wit heren",38.1,145],["Geel heren",37.7,146],["Geel dames",40.6,156],["Blauw heren",36.2,139],["Blauw dames",39.4,148],["Rood heren",34.4,131],["Rood dames",37.2,138]]]];
+BUILTIN.forEach(function(b){
+  if (state.courses[b[0]]) return;
+  state.courses[b[0]] = { id:b[0], name:b[1], updatedAt:1797090000000,
+    holes:b[2].split('').map(function(p,i){ return { par:+p, si:b[3][i] }; }),
+    tees:b[4].map(function(t){ return { name:t[0], cr:t[1], slope:t[2] }; }) };
+});
+
+var EXAMPLE = { id:'voorbeeld', example:true, name:'Voorbeeldbaan', tees:[],
+  holes:[4,4,3,5,4,4,3,4,5,4,3,4,5,4,4,3,5,4].map(function(p,i){ return { par:p, si: i<9 ? i*2+1 : (i-9)*2+2 }; }) };
+
+var view = { name:'home' };
+var sel = [];
+var cq = '';   // zoektekst boven de banenlijst
+var undo = {};
+var heard = { said:'', msg:'', ok:true };
+function hiStr(v){ return v == null ? '' : String(v).replace('.', ','); }
+var setup = { players:[{ name:state.settings.myName || 'Ik', hi:hiStr(state.settings.hi), tee:state.settings.tee || '' }] };
+
+function $(s){ return document.querySelector(s); }
+function esc(v){ return String(v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function uid(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function live(map){ return Object.keys(map).map(function(k){ return map[k]; }).filter(function(o){ return o && !o.deleted; }); }
+function courses(){ var c = live(state.courses).sort(function(a,b){ return a.name.localeCompare(b.name,'nl'); }); return c.length ? c : [EXAMPLE]; }
+function courseById(id){ return id === 'voorbeeld' ? EXAMPLE : state.courses[id]; }
+function rounds(){ return live(state.rounds).sort(function(a,b){ return b.date - a.date; }); }
+function R(){ return rounds().filter(function(r){ return !r.finished; })[0] || null; }
+function parOf(holes){ return holes.reduce(function(s,h){ return s + h.par; }, 0); }
+
+function saveDoc(kind, o){ o.updatedAt = Date.now(); state[kind][o.id] = o; persistLocal(); push(kind, o); }
+function saveRound(r){ saveDoc('rounds', r); }
+
+/* ---------- opslag: in deze versie alleen op het toestel (db blijft leeg, push doet dan niets) ---------- */
+var db = null, dbState = 'wacht', dbReady = { courses:false, rounds:false };
+var pend = {}, busy = {};
+/* banen zijn gedeeld met iedereen die de app gebruikt; rondes staan per persoon in een eigen, afgeschermd deel */
+var userId = null, readOnly = {};
+function docPath(kind, id){ return kind === 'rounds' ? 'data/users/' + userId + '/' + id : 'courses/' + id; }
+function push(kind, o){ if (!db || !dbReady[kind] || readOnly[kind]) return; var k = docPath(kind, o.id); pend[k] = o; pump(k, kind); }
+function pump(k, kind){
+  if (busy[k]) return; busy[k] = true;
+  (function next(){
+    var o = pend[k]; if (!o) { busy[k] = false; return; }
+    delete pend[k];
+    db.doc(k).set(clone(o)).then(next, function(e){
+      busy[k] = false;
+      if (e && e.code === 'invalid_argument') { readOnly[kind] = true; updateSync(); return; }   // deze kijker mag hier niet schrijven: alleen op het toestel bewaren
+      if (!pend[k]) { pend[k] = o; setTimeout(function(){ pump(k, kind); }, 30000); }
+    });
+  })();
+}
+function onSnap(kind, snap){
+  var definitive = !snap.metadata.fromCache, changed = false, seen = {};
+  snap.docs.forEach(function(d){
+    var r = d.data(); if (!r || typeof r.updatedAt !== 'number') return;
+    seen[d.id] = 1;
+    var l = state[kind][d.id];
+    if (!l || r.updatedAt > l.updatedAt) { var c = clone(r); c.id = d.id; if (kind === 'rounds' && c.holes) normRound(c); state[kind][d.id] = c; changed = true; }
+  });
+  if (definitive) {
+    dbReady[kind] = true;
+    Object.keys(state[kind]).forEach(function(id){
+      var l = state[kind][id], r = null;
+      snap.docs.forEach(function(d){ if (d.id === id) r = d.data(); });
+      if (!seen[id] || (r && l.updatedAt > r.updatedAt)) push(kind, l);
+    });
+    if (dbReady.rounds) { dbState = 'ok'; clearTimeout(dbTimer); }
+  }
+  if (changed) { persistLocal(); if (view.name !== 'course') render(); }
+  updateSync();
+}
+var dbTimer = null;
+function updateSync(){
+  var el = $('#sync'); if (!el) return;
+  var ok = dbState === 'ok' && !readOnly.rounds;
+  el.textContent = ok ? 'Bewaard in je account' : dbState === 'traag' ? 'Nog niet gesynchroniseerd' : 'Rondes op dit toestel';
+  el.title = 'Je rondes staan op dit toestel, in deze browser. Alleen jij ziet ze.';
+}
+
+/* ---------- playing handicap uit de baan ---------- */
+function parseHi(v){ if (v == null) return null; var s = String(v).trim().replace(',', '.'); if (s === '' || isNaN(+s)) return null; return Math.max(-9, Math.min(54, +s)); }
+function selCourses(){ return sel.map(courseById).filter(Boolean); }
+function teeNames(cs){
+  if (!cs.length) return [];
+  return (cs[0].tees || []).map(function(t){ return t.name; }).filter(function(n){
+    return cs.every(function(c){ return (c.tees || []).some(function(t){ return t.name === n; }); });
+  });
+}
+function pickTee(want, names){
+  if (names.indexOf(want) >= 0) return want;
+  if (names.indexOf(state.settings.tee) >= 0) return state.settings.tee;
+  var g = names.filter(function(n){ return /geel heren/i.test(n); })[0];
+  return g || names[0] || '';
+}
+/* WHS: handicap x (holes/18) x slope/113 + (course rating - par). Zonder rating van de baan: naar rato van het aantal holes. */
+function calcPH(hi, cs, tee){
+  if (hi == null || !cs.length) return null;
+  var holes = 0, par = 0, cr = 0, sl = 0, ok = !!tee;
+  cs.forEach(function(c){
+    holes += c.holes.length; par += parOf(c.holes);
+    var t = (c.tees || []).filter(function(x){ return x.name === tee; })[0];
+    if (!t) ok = false; else { cr += t.cr; sl += t.slope * c.holes.length; }
+  });
+  if (!ok) return Math.round(hi * holes / 18);
+  return Math.round(hi * (holes / 18) * (sl / holes) / 113 + (cr - par));
+}
+function phLine(pl){
+  var cs = selCourses(), names = teeNames(cs), hi = parseHi(pl.hi);
+  if (!cs.length) return 'Kies een baan, dan volgt de playing handicap';
+  if (hi == null) return 'Zonder handicap: geen Stableford';
+  var ph = calcPH(hi, cs, pickTee(pl.tee, names));
+  return 'Playing handicap ' + ph + (names.length ? '' : ' (geen course rating bekend bij deze baan)');
+}
+function knownFriends(){
+  var m = {}, out = [];
+  rounds().slice().reverse().forEach(function(r){ r.players.slice(1).forEach(function(p){ if (p.name) m[p.name.toLowerCase()] = { name:p.name, hi:p.hi }; }); });
+  var used = setup.players.map(function(p){ return p.name.trim().toLowerCase(); });
+  Object.keys(m).forEach(function(k){ if (used.indexOf(k) < 0) out.push(m[k]); });
+  return out.slice(0, 8);
+}
+
+/* ---------- rekenen ---------- */
+function recv(r, p, i){
+  if (p.ph == null) return 0;
+  var n = r.holes.length, H = Math.max(0, p.ph);
+  var order = r.holes.map(function(h,j){ return { si:h.si || j+1, j:j }; }).sort(function(a,b){ return a.si - b.si || a.j - b.j; });
+  var rank = 0; order.forEach(function(o,k){ if (o.j === i) rank = k; });
+  return Math.floor(H / n) + (rank < H % n ? 1 : 0);
+}
+function points(r, p, i){ var s = p.scores[i]; if (s == null || s === 'x') return 0; return Math.max(0, r.holes[i].par + recv(r,p,i) - s + 2); }
+function totals(r, p){
+  var t = { strokes:0, par:0, played:0, pts:0, putts:0, puttHoles:0, picked:0 };
+  r.holes.forEach(function(h,i){
+    var s = p.scores[i]; if (s == null) return;
+    t.played++;
+    if (s === 'x') t.picked++; else { t.strokes += s; t.par += h.par; }
+    t.pts += points(r,p,i);
+    if (p.putts[i] != null) { t.putts += p.putts[i]; t.puttHoles++; }
+  });
+  return t;
+}
+function vsPar(d){ return d === 0 ? 'E' : d > 0 ? '+' + d : '−' + (-d); }
+function markClass(s, par){ if (s == null || s === 'x') return ''; var d = s - par; return d <= -2 ? 'b2' : d === -1 ? 'b1' : d === 1 ? 'o1' : d >= 2 ? 'o2' : ''; }
+function scoreName(s, par){
+  if (s === 'x') return 'streep';
+  if (s === 1) return 'hole-in-one';
+  var d = s - par, n = { '-3':'albatros', '-2':'eagle', '-1':'birdie', '0':'par', '1':'bogey', '2':'dubbel bogey', '3':'triple bogey' }[d];
+  return n || (d > 0 ? '+' + d : String(d));
+}
+function shown(v){ return v == null ? '·' : v === 'x' ? '✕' : v; }
+/* fairway en green in regulation: alleen voor de hoofdspeler (speler 1) */
+var FW = { h:'geraakt', l:'links gemist', r:'rechts gemist', s:'kort' }, FWS = { h:'✓', l:'L', r:'R', s:'K' };
+function fwOf(r){ var p = r.players[0]; if (!p.fw) p.fw = []; return p.fw; }
+/* GIR: op de green in par min 2 slagen, dus score min putts. Zonder putts niet te bepalen (null). */
+function gir(r, i){ var p = r.players[0], sc = p.scores[i], pu = p.putts[i]; if (typeof sc !== 'number' || pu == null) return null; return sc - pu <= r.holes[i].par - 2; }
+function stats(r){
+  var o = { fwN:0, fwHit:0, girN:0, gir:0 }, fw = fwOf(r);
+  r.holes.forEach(function(h,i){ if (fw[i]) { o.fwN++; if (fw[i] === 'h') o.fwHit++; } var g = gir(r,i); if (g != null) { o.girN++; if (g) o.gir++; } });
+  return o;
+}
+function describe(r, pi, i){
+  var p = r.players[pi], s = p.scores[i], t = (r.players.length > 1 ? p.name + ', hole ' : 'Hole ') + (i+1) + ': ';
+  if (s == null) return t + 'geen score';
+  t += s === 'x' ? 'streep' : s + ' (' + scoreName(s, r.holes[i].par) + ')';
+  if (p.putts[i] != null) t += ', ' + p.putts[i] + (p.putts[i] === 1 ? ' putt' : ' putts');
+  if (p.ph != null) { var pt = points(r,p,i); t += ', ' + pt + (pt === 1 ? ' punt' : ' punten'); }
+  if (pi === 0 && fwOf(r)[i]) t += ', fairway ' + FW[fwOf(r)[i]];
+  return t;
+}
+
+/* ---------- spraak- en tekstcommando's ---------- */
+var NUM = { nul:0, een:1, twee:2, drie:3, vier:4, vijf:5, zes:6, zeven:7, acht:8, negen:9, tien:10, elf:11, twaalf:12, dertien:13, veertien:14, vijftien:15, zestien:16, zeventien:17, achttien:18,
+  /* Engels wordt ook begrepen */
+  zero:0, one:1, two:2, too:2, three:3, four:4, 'for':4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18 };
+var BOGEY = '(bogey|bogeys|bogie|bogy|boogie|bogi|boogy)';
+var REL = [
+  [/ (albatros|albatross) /, -3],
+  [/ (eagle|iegel|igel) /, -2],
+  [/ (birdie|birdy|berdie|burdie|bertie|birdies) /, -1],
+  [new RegExp(' (dubbele?|double) ' + BOGEY + ' '), 2],
+  [new RegExp(' (triple|tripel|trippel|driedubbele?) ' + BOGEY + ' '), 3],
+  [new RegExp(' ' + BOGEY + ' '), 1],
+  [/ (par|paar) /, 0]
+];
+function norm(t){ return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim(); }
+function parse(text, nHoles){
+  var s = norm(text); if (!s) return null;
+  s = ' ' + s + ' ';
+  var c = {}, m;
+  if (/ (ongedaan|herstel|undo|correctie|correction) /.test(s)) return { undo:true };
+  if (/ hole in one /.test(s)) { c.abs = 1; s = s.replace(' hole in one ', ' '); }
+  s = ' ' + s.trim().split(' ').map(function(w){ return NUM.hasOwnProperty(w) ? String(NUM[w]) : w; }).join(' ') + ' ';
+  if ((m = s.match(/ (\d+) (putts?|puts?|putten|putjes|pots?) /))) { c.putts = +m[1]; s = s.replace(m[0], ' '); }
+  if (/ fairway (geraakt|raak|goed|gehaald|hit) | (op|in) de fairway /.test(s)) c.fw = 'h';
+  else if ((m = s.match(/ (links|rechts|kort|left|right|short) /))) c.fw = /links|left/.test(m[1]) ? 'l' : /rechts|right/.test(m[1]) ? 'r' : 's';
+  else if (/ fairway /.test(s)) c.fw = 'h';
+  if (c.fw) s = (' ' + s.replace(/ (fairway|geraakt|raak|goed|gehaald|hit|links|rechts|kort|left|right|short|missed|gemist|ernaast|op de|in de) /g, ' ').replace(/ (fairway|geraakt|raak|goed|gehaald|hit|links|rechts|kort|left|right|short|missed|gemist|ernaast) /g, ' ') + ' ').replace(/\s+/g, ' ');
+  if ((m = s.match(/ (hole|hol|holl|hall|baan) (\d+) /))) {
+    var h = +m[2], rest = '';
+    if (nHoles && h > nHoles && m[2].length > 1) {           // "hole 75" gehoord in plaats van "hole 7, 5"
+      for (var k = m[2].length - 1; k >= 1; k--) {
+        var a = +m[2].slice(0,k), b = m[2].slice(k);
+        if (a >= 1 && a <= nHoles && +b >= 1) { h = a; rest = b; break; }
+      }
+    }
+    c.hole = h; s = s.replace(m[0], ' ' + rest + ' ');
+  }
+  for (var i = 0; i < REL.length && c.abs == null && c.rel == null; i++) if (REL[i][0].test(s)) c.rel = REL[i][1];
+  if (c.abs == null && c.rel == null) {
+    if (/ (streep|opgeraapt|oprapen|geen score|pick up|picked up|no score) /.test(s)) c.pick = true;
+    else if (/ (wis|leeg|verwijder|clear|delete) /.test(s)) c.clear = true;
+    else if ((m = s.match(/ (\d+) /))) c.abs = +m[1];
+    else if (c.hole == null && c.putts == null && c.fw == null) {
+      if (/ (volgende|verder|next) /.test(s)) return { nav:1 };
+      if (/ (vorige|terug|previous|back) /.test(s)) return { nav:-1 };
+      return null;
+    }
+  }
+  return c;
+}
+/* "Jan vijf, Piet birdie, ik zes": de zin wordt bij elke spelersnaam geknipt */
+function splitByPlayer(text, r){
+  var toks = norm(text).split(' ').filter(Boolean), P = r.players.length;
+  var names = r.players.map(function(p){ return norm(p.name).split(' ').filter(Boolean); });
+  var segs = [], cur = { p:null, t:[] };
+  for (var i = 0; i < toks.length; i++) {
+    var hit = -1, len = 1;
+    if (P > 1) {
+      if (toks[i] === 'ik' || toks[i] === 'mij' || toks[i] === 'ikzelf' || toks[i] === 'i' || toks[i] === 'me') hit = 0;
+      else if ((toks[i] === 'speler' || toks[i] === 'player') && i + 1 < toks.length) {
+        var n = NUM.hasOwnProperty(toks[i+1]) ? NUM[toks[i+1]] : +toks[i+1];
+        if (n >= 1 && n <= P) { hit = n - 1; len = 2; }
+      }
+      if (hit < 0) for (var k = 0; k < P && hit < 0; k++) {
+        if (names[k][0] && names[k][0] === toks[i]) { hit = k; while (len < names[k].length && toks[i+len] === names[k][len]) len++; }
+      }
+    }
+    if (hit >= 0) { if (cur.t.length || cur.p != null) segs.push(cur); cur = { p:hit, t:[] }; i += len - 1; }
+    else cur.t.push(toks[i]);
+  }
+  segs.push(cur);
+  return segs.filter(function(s){ return s.t.length || s.p != null; });
+}
+function commit(r, pi, i, patch){
+  var p = r.players[pi];
+  (undo[r.id] = undo[r.id] || []).push({ pi:pi, i:i, score:p.scores[i], putts:p.putts[i], fw:fwOf(r)[i], cur:r.cur, sel:r.sel });
+  if ('score' in patch) p.scores[i] = patch.score;
+  if ('putts' in patch) p.putts[i] = patch.putts;
+  if ('fw' in patch) fwOf(r)[i] = patch.fw;
+}
+function nextOpen(r, pi, i){ var P = r.players.length; for (var k = 1; k <= P; k++) { var q = (pi + k) % P; if (r.players[q].scores[i] == null) return q; } return -1; }
+function applyCmd(c, pi){
+  var r = R(); if (!r) return { ok:false, msg:'Er is geen ronde bezig.' };
+  var n = r.holes.length;
+  if (pi == null) pi = r.sel;
+  if (!c) return { ok:false, msg:'Niet begrepen. Zeg bijvoorbeeld "vijf", "birdie" of "hole 3 vier".' };
+  if (c.undo) {
+    var u = (undo[r.id] || []).pop();
+    if (!u) return { ok:false, msg:'Er is niets om ongedaan te maken.' };
+    r.players[u.pi].scores[u.i] = u.score; r.players[u.pi].putts[u.i] = u.putts; if ('fw' in u) fwOf(r)[u.i] = u.fw; r.cur = u.cur; r.sel = u.sel; saveRound(r);
+    return { ok:true, msg:'Hersteld. ' + describe(r, u.pi, u.i) };
+  }
+  if (c.nav) {
+    var t = r.cur + c.nav; if (t < 0 || t >= n) return { ok:false, msg: c.nav > 0 ? 'Dit is de laatste hole.' : 'Dit is de eerste hole.' };
+    r.cur = t; r.sel = 0; saveRound(r); return { ok:true, msg:'Hole ' + (t+1) };
+  }
+  var p = r.players[pi], i = c.hole != null ? c.hole - 1 : r.cur;
+  if (i < 0 || i >= n) return { ok:false, msg:'Hole ' + c.hole + ' bestaat niet in deze ronde.' };
+  var patch = {};
+  if (c.pick) patch.score = 'x';
+  else if (c.clear) { patch.score = null; patch.putts = null; if (pi === 0) patch.fw = null; }
+  else if (c.rel != null) patch.score = r.holes[i].par + c.rel;
+  else if (c.abs != null) patch.score = c.abs;
+  if (typeof patch.score === 'number' && (patch.score < 1 || patch.score > 20)) return { ok:false, msg:'Een score van ' + patch.score + ' kan niet. Probeer het opnieuw.' };
+  if (c.putts != null) {
+    if (c.putts > 10) return { ok:false, msg: c.putts + ' putts kan niet. Probeer het opnieuw.' };
+    patch.putts = c.putts;
+    // alleen putts genoemd, net na het doorgeven van de vorige hole: hoort bij die hole
+    if (!('score' in patch) && c.hole == null && p.scores[i] == null && i > 0 && p.scores[i-1] != null && p.putts[i-1] == null) i = i - 1;
+  }
+  if (c.fw) {
+    if (r.holes[i].par > 3) patch.fw = c.fw;
+    else if (!('score' in patch) && !('putts' in patch)) return { ok:false, msg:'Hole ' + (i+1) + ' is een par 3: daar telt de fairway niet.' };
+  }
+  if (!('score' in patch) && !('putts' in patch) && !('fw' in patch)) { r.cur = i; saveRound(r); return { ok:true, msg:'Hole ' + (i+1) }; }
+  if (!('score' in patch) && !('putts' in patch)) { commit(r, 0, i, patch); saveRound(r); return { ok:true, msg:'Hole ' + (i+1) + ': fairway ' + FW[patch.fw] }; }
+  var onCur = c.hole == null && i === r.cur && 'score' in patch && patch.score != null;
+  commit(r, pi, i, patch);
+  var msg = describe(r, pi, i);
+  if (onCur) {
+    var q = nextOpen(r, pi, i);
+    if (q >= 0) r.sel = q;
+    else { r.sel = 0; if (i < n - 1) r.cur = i + 1; else msg += '. Dat was de laatste hole.'; }
+  }
+  saveRound(r);
+  return { ok:true, msg:msg };
+}
+function handleText(text){
+  var r = R(); if (!r || !String(text).trim()) return;
+  if (/^(ronde (afsluiten|beeindigen|stoppen|klaar)|einde ronde|(sluit|beeindig|stop) (de )?ronde( af)?|(finish|end|stop) (the )?round)$/.test(norm(text))) { finishRound(); return; }
+  var segs = splitByPlayer(text, r), ok = true, msgs = [];
+  if (!segs.length) segs = [{ p:null, t:[String(text)] }];
+  var carry = null;   // "hole 3: Jan vier, Piet vijf": de hole geldt voor alle spelers die volgen
+  segs.forEach(function(s, k){
+    var res, c = s.t.length ? parse(s.t.join(' '), r.holes.length) : null;
+    if (c && s.p == null && k < segs.length - 1 && c.hole != null && c.abs == null && c.rel == null && c.putts == null && !c.pick && !c.clear) { carry = c.hole; return; }
+    if (c && carry != null && c.hole == null && !c.undo && !c.nav) c.hole = carry;
+    if (!s.t.length) { r.sel = s.p; saveRound(r); res = { ok:true, msg:r.players[s.p].name + ' is aan de beurt' }; }
+    else res = applyCmd(c, s.p);
+    ok = ok && res.ok; msgs.push(res.msg);
+  });
+  var out = { ok:ok, msg:msgs.join(' · ') };
+  heard = { said:String(text).trim(), msg:out.msg, ok:ok };
+  if (view.name === 'play') render();
+  return out;
+}
+
+/* ---------- microfoon ---------- */
+var dict = null, dictKnown = false, micState = 'idle', micTry = [undefined], micIdx = 0, micOff = false, tts = null;
+function micClick(){
+  if (!dict) return;
+  if (dict.active()) { dict.stop().catch(function(){}); return; }
+  dict.start(micTry[micIdx]).catch(function(e){
+    var code = e && e.code;
+    if (code === 'stopped') return;
+    if (code === 'unavailable' && micIdx < micTry.length - 1) { micIdx++; heard = { said:'', msg:'Tik nog een keer op de microfoon.', ok:true }; }
+    else if (code === 'not_granted') { micOff = true; heard = { said:'', msg:'De microfoon is niet toegestaan. Sta hem toe in de instellingen van je browser voor deze site, of typ je score.', ok:false }; }
+    else if (code === 'unavailable') { micOff = true; heard = { said:'', msg:'Stembediening is hier niet beschikbaar. Typ je score of gebruik de knoppen.', ok:false }; }
+    else if (code === 'rate_limited') heard = { said:'', msg:'De microfoon is even bezet. Probeer het zo opnieuw.', ok:false };
+    else if (code !== 'dismissed') heard = { said:'', msg:'De microfoon werkte niet. Probeer het opnieuw.', ok:false };
+    if (view.name === 'play') render();
+  });
+}
+function onFinal(e){
+  var r0 = R(), hole0 = r0 ? r0.cur : -1;
+  var res = handleText(e.text);
+  if (!res) return;
+  var r1 = R(), multi = r1 && r1.players.length > 1;
+  // met meerdere spelers blijft de microfoon open tot de hole compleet is
+  var holeDone = !multi || !r1 || r1.cur !== hole0 || nextOpen(r1, 0, r1.cur) < 0 && r1.players[0].scores[r1.cur] != null;
+  if (res.ok && !state.settings.keep && holeDone) {
+    dict.stop().catch(function(){}).then(function(){ if (state.settings.speak && tts) tts.speak(res.msg, { language:'nl' }).catch(function(){}); });
+  }
+}
+function voiceHTML(){
+  var h = '', r = R(), multi = r && r.players.length > 1;
+  if (dict && !micOff) {
+    var on = micState !== 'idle';
+    h += '<button class="mic' + (on ? ' on' : '') + '" data-act="mic" aria-pressed="' + on + '">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>' +
+      '<span>' + (micState === 'listening' ? 'Luistert. Tik om te stoppen' : on ? 'Even geduld' : multi ? 'Spreek de scores in' : 'Spreek je score in') + '</span></button>';
+  }
+  h += '<div class="heard" id="heard" aria-live="polite">' + heardHTML() + '</div>';
+  h += '<div class="cmd"><input id="cmd" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="' + (multi ? 'Of typ: ' + esc(r.players[1].name) + ' vijf, ik birdie' : 'Of typ: vijf, birdie, hole 3 vier') + '" aria-label="Score typen of dicteren"><button class="btn" data-act="cmd">OK</button></div>';
+  if (dictKnown && (!dict || micOff)) h += '<p class="muted" style="margin:0">De microfoonknop werkt in Chrome en Safari. In andere browsers: tik in het tekstveld en gebruik de microfoon op je toetsenbord.</p>';
+  return h;
+}
+function heardHTML(){
+  var h = '';
+  if (heard.said) h += '<div class="said">“' + esc(heard.said) + '”</div>';
+  if (heard.msg) h += '<div class="' + (heard.ok ? 'ok' : 'bad') + '">' + esc(heard.msg) + '</div>';
+  return h;
+}
+function updateVoice(){ var v = $('#voice'); if (!v) return; var cur = $('#cmd'), val = cur ? cur.value : '', foc = document.activeElement === cur; v.innerHTML = voiceHTML(); if (val) $('#cmd').value = val; if (foc) $('#cmd').focus(); }
+
+/* ---------- schermen ---------- */
+/* keuzelijst met banen; banen van dezelfde club ("Club - lus") staan bij elkaar onder de clubnaam */
+function courseSelect(id, list, cur, empty){
+  var h = '<select id="' + id + '" class="grow"><option value="">' + esc(empty) + '</option>', groups = {}, order = [];
+  list.forEach(function(c){ var g = c.name.indexOf(' - ') > 0 ? c.name.split(' - ')[0] : ''; var key = g || c.name; if (!groups[key]) { groups[key] = { g:g, items:[] }; order.push(key); } groups[key].items.push(c); });
+  order.forEach(function(key){
+    var G = groups[key], multi = G.g && G.items.length > 1;
+    if (multi) h += '<optgroup label="' + esc(G.g) + '">';
+    G.items.forEach(function(c){
+      var label = multi ? c.name.slice(G.g.length + 3) : c.name;
+      h += '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(label) + ' · ' + c.holes.length + ' holes</option>';
+    });
+    if (multi) h += '</optgroup>';
+  });
+  return h + '</select>';
+}
+function vHome(){
+  var act = R(), h = '';
+  if (act) {
+    var t = totals(act, act.players[0]);
+    h += '<section class="card sec"><h2>Ronde bezig</h2><div><b>' + esc(act.courseName) + '</b><div class="muted">Hole ' + (act.cur+1) + ' van ' + act.holes.length + ' · ' + t.played + ' gespeeld' + (t.played ? ' · ' + t.strokes + ' slagen' : '') + withText(act) + '</div></div>' +
+      '<button class="btn pri wide" data-act="resume">Verder spelen</button></section>';
+  }
+  var all = courses(), c1 = courseById(sel[0]);
+  if (!c1 || c1.deleted) { sel = []; c1 = null; }
+  if (c1 && c1.holes.length !== 9) sel.length = 1;
+  var c2 = sel[1] ? courseById(sel[1]) : null;
+  if (sel[1] && (!c2 || c2.deleted)) { sel.length = 1; c2 = null; }
+  var ld = lastDone && !act ? state.rounds[lastDone] : null;
+  if (ld && ld.finished && !ld.deleted) {
+    var tl = totals(ld, ld.players[0]);
+    h += '<section class="card sec"><h2>Ronde opgeslagen</h2><div><b>' + esc(ld.courseName) + '</b><div class="muted">' + tl.played + ' van ' + ld.holes.length + ' holes' + (tl.played ? ' · ' + tl.strokes + ' slagen' : '') + (ld.players[0].ph != null ? ' · ' + tl.pts + ' ptn' : '') + withText(ld) + '</div></div>' +
+      shareHTML(ld) + '<button class="btn wide" data-act="card" data-id="' + esc(ld.id) + '">Bekijk scorekaart</button><p class="muted" style="margin:0">Deze ronde is bewaard en telt mee in je statistieken.</p><button class="btn danger wide" data-act="dellast">' + (view.confirm ? 'Zeker weten? Tik nog een keer om te verwijderen' : 'Niet bewaren: verwijder deze ronde') + '</button></section>';
+  }
+  h += '<section class="sec"><h2>Nieuwe ronde</h2>' +
+    '<label class="field" for="c1">Baan<span class="selrow">' + courseSelect('c1', all, sel[0], 'Kies een baan') +
+    (c1 ? '<button class="edit" data-act="edit" data-id="' + esc(c1.id) + '">Wijzig</button>' : '') + '</span></label>';
+  if (c1) h += '<div class="muted">' + c1.holes.length + ' holes · par ' + parOf(c1.holes) + (c1.example ? ' · voorbeeld, pas par en stroke index aan' : '') + '</div>';
+  if (c1 && c1.holes.length === 9) {
+    var nines = all.filter(function(c){ return c.holes.length === 9; });
+    h += '<label class="field" for="c2">Tweede lus<span class="selrow">' + courseSelect('c2', nines, sel[1], 'Geen, ik speel 9 holes') +
+      (c2 ? '<button class="edit" data-act="edit" data-id="' + esc(c2.id) + '">Wijzig</button>' : '') + '</span></label>' +
+      '<div class="muted">' + (c2 ? c2.holes.length + ' holes · par ' + parOf(c2.holes) + '. ' : '') + 'Staat de combinatie van deze twee lussen als één baan van 18 holes in de lijst, kies dan die.</div>';
+  }
+  h += '<button class="link" data-act="newcourse" style="align-self:flex-start">+ Baan toevoegen</button></section>';
+
+  var cs = selCourses(), names = teeNames(cs);
+  h += '<section class="sec"><h2>Spelers</h2><p class="muted" style="margin:0">Vul per speler de naam en de handicap in. De playing handicap wordt berekend uit de course rating en slope van de gekozen baan.</p>';
+  setup.players.forEach(function(pl, k){
+    var tee = pickTee(pl.tee, names);
+    h += '<div class="card plc"><div class="plg">' +
+      '<label class="field" for="pn' + k + '">' + (k === 0 ? 'Jouw naam' : 'Naam speler ' + (k+1)) + '<input id="pn' + k + '" data-pf="name" data-k="' + k + '" type="text" maxlength="24" autocomplete="off" value="' + esc(pl.name) + '"></label>' +
+      '<label class="field" for="ph' + k + '">Handicap<input id="ph' + k + '" data-pf="hi" data-k="' + k + '" type="text" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="18,4" value="' + esc(pl.hi) + '"></label></div>' +
+      '<div class="row">' +
+      (names.length ? '<select id="pt' + k + '" data-pf="tee" data-k="' + k + '" aria-label="Tee van ' + esc(pl.name || 'speler') + '">' + names.map(function(n){ return '<option' + (n === tee ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' : '') +
+      '<span class="phl grow" id="pl' + k + '">' + esc(phLine(pl)) + '</span>' +
+      (k > 0 ? '<button class="edit" data-act="delplayer" data-k="' + k + '">Verwijder</button>' : '') + '</div></div>';
+  });
+  if (setup.players.length < 4) {
+    h += '<div class="row"><button class="link" data-act="addplayer">+ Speler toevoegen</button>';
+    knownFriends().forEach(function(f){ h += '<button class="chipbtn" data-act="addfriend" data-name="' + esc(f.name) + '" data-hi="' + esc(hiStr(f.hi)) + '">+ ' + esc(f.name) + (f.hi != null ? ' (' + esc(hiStr(f.hi)) + ')' : '') + '</button>'; });
+    h += '</div>';
+  }
+  var holes = cs.reduce(function(s,c){ return s + c.holes.length; }, 0);
+  h += '<button class="btn pri wide" data-act="start"' + (sel.length ? '' : ' disabled') + '>' + (sel.length ? 'Start ronde van ' + holes + ' holes' : 'Kies eerst een baan') + '</button></section>';
+
+  var done = rounds().filter(function(r){ return r.finished; });
+  if (done.length) {
+    h += '<section class="sec"><h2>Eerdere rondes</h2><div class="card" style="padding:2px 14px">';
+    done.slice(0,5).forEach(function(r){
+      var p = r.players[0], t = totals(r, p);
+      h += histRow(r);
+    });
+    h += '</div></section>';
+  }
+  if (done.length) h += '<button class="btn wide" data-act="stats">Alle rondes en statistieken' + (done.length > 5 ? ' (' + done.length + ')' : '') + '</button>';
+  h += '<section class="sec"><h2>Stembediening</h2>' +
+    '<label class="check" for="keep"><input type="checkbox" id="keep"' + (state.settings.keep ? ' checked' : '') + '><span>Blijf luisteren na elke score<br><span class="muted">Uit: de microfoon stopt zodra de hole is ingevuld.</span></span></label>' +
+    (tts ? '<label class="check" for="speak"><input type="checkbox" id="speak"' + (state.settings.speak ? ' checked' : '') + '><span>Lees de verwerkte score hardop voor</span></label>' : '') +
+    '</section>';
+  return h;
+}
+var statLim = 0;
+function one(v){ return v.toFixed(1).replace('.', ','); }
+function pct(a, b){ return b ? Math.round(a / b * 100) + '%' : '–'; }
+function histRow(r){
+  var p = r.players[0], t = totals(r, p);
+  return '<button class="hist" data-act="card" data-id="' + esc(r.id) + '"><span class="grow"><b>' + esc(r.courseName) + '</b><br><span class="muted">' + esc(fmtDate(r.date)) + ' · ' + t.played + ' van ' + r.holes.length + ' holes' + (p.ph != null ? ' · ' + t.pts + ' ptn' : '') + withText(r) + '</span></span><span class="num">' + (t.played ? t.strokes + ' <small class="muted">' + vsPar(t.strokes - t.par) + '</small>' : '–') + '</span></button>';
+}
+/* statistieken over alle bewaarde rondes; alleen de hoofdspeler (speler 1) telt mee */
+function vStats(){
+  var all = rounds().filter(function(r){ return r.finished; });
+  var h = '<nav class="bar"><button class="link" data-act="home">‹ Overzicht</button></nav><section class="sec"><h2>Statistieken</h2>';
+  if (!all.length) return h + '<p class="muted" style="margin:0">Nog geen rondes bewaard. Sluit een ronde af, dan verschijnt hij hier.</p></section>';
+  var rs = statLim && all.length > statLim ? all.slice(0, statLim) : all;
+  h += '<label class="field" for="slim">Welke rondes<select id="slim">' + [[0,'Alle rondes (' + all.length + ')'],[5,'Laatste 5 rondes'],[10,'Laatste 10 rondes'],[20,'Laatste 20 rondes']].filter(function(o){ return !o[0] || all.length > o[0]; }).map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === statLim ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+    '<p class="muted" style="margin:0">Alleen je eigen scores tellen mee, niet die van medespelers.</p></section>';
+  var S = { holes:0, strokes:0, par:0, picked:0, putts:0, puttHoles:0, fwN:0, fw:{ h:0, l:0, r:0, s:0 }, girN:0, gir:0, dist:{ e:0, b:0, p:0, bo:0, d:0 }, byPar:{ 3:{ n:0, s:0 }, 4:{ n:0, s:0 }, 5:{ n:0, s:0 } }, full:{ 18:[], 9:[] } };
+  rs.forEach(function(r){
+    var p = r.players[0], fw = fwOf(r), t = totals(r, p), n = r.holes.length;
+    r.holes.forEach(function(hl, i){
+      var s = p.scores[i]; if (s == null) return;
+      S.holes++;
+      if (s === 'x') S.picked++;
+      else {
+        S.strokes += s; S.par += hl.par;
+        var d = s - hl.par; S.dist[d <= -2 ? 'e' : d === -1 ? 'b' : d === 0 ? 'p' : d === 1 ? 'bo' : 'd']++;
+        var bp = S.byPar[hl.par]; if (bp) { bp.n++; bp.s += s; }
+      }
+      if (p.putts[i] != null) { S.putts += p.putts[i]; S.puttHoles++; }
+      if (fw[i] && S.fw.hasOwnProperty(fw[i])) { S.fwN++; S.fw[fw[i]]++; }
+      var g = gir(r, i); if (g != null) { S.girN++; if (g) S.gir++; }
+    });
+    if ((n === 18 || n === 9) && t.played === n) S.full[n].push({ strokes: t.picked ? null : t.strokes, pts: p.ph != null ? t.pts : null });
+  });
+  var scored = S.holes - S.picked, per18 = scored ? (S.strokes - S.par) / scored * 18 : null;
+  h += '<section class="tot"><div><b>' + rs.length + '</b><span>' + (rs.length === 1 ? 'ronde' : 'rondes') + '</span></div><div><b>' + S.holes + '</b><span>holes gespeeld</span></div><div><b>' +
+    (per18 == null ? '–' : (per18 > 0.04 ? '+' : per18 < -0.04 ? '−' : '') + one(Math.abs(per18))) + '</b><span>ten opzichte van par, per 18 holes</span></div></section>';
+  var vals = function(a, k){ return a.map(function(x){ return x[k]; }).filter(function(x){ return x != null; }); };
+  var avg = function(v){ return v.length ? one(v.reduce(function(a, b){ return a + b; }, 0) / v.length) : '–'; };
+  var fullRow = function(n){
+    var a = S.full[n]; if (!a.length) return '';
+    var st = vals(a, 'strokes'), pt = vals(a, 'pts');
+    return '<tr><td>' + n + ' holes</td><td>' + a.length + '</td><td>' + avg(st) + '</td><td>' + (st.length ? Math.min.apply(null, st) : '–') + '</td><td>' + avg(pt) + '</td><td>' + (pt.length ? Math.max.apply(null, pt) : '–') + '</td></tr>';
+  };
+  h += '<section class="sec"><h2>Volledige rondes</h2>';
+  if (S.full[18].length || S.full[9].length) h += '<div class="tablewrap"><table><thead><tr><th></th><th>Rondes</th><th>Gem. slagen</th><th>Beste</th><th>Gem. ptn</th><th>Beste ptn</th></tr></thead><tbody>' + fullRow(18) + fullRow(9) + '</tbody></table></div>' +
+    '<p class="muted" style="margin:0">Rondes waarin alle holes zijn ingevuld. Een ronde met een streep telt niet mee in de slagen, wel in de Stableford-punten.</p>';
+  else h += '<p class="muted" style="margin:0">Nog geen ronde van 9 of 18 holes waarin alle holes zijn ingevuld.</p>';
+  h += '</section>';
+  var kv = function(rows){ return '<div class="tablewrap"><table class="kv"><tbody>' + rows.map(function(r){ return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</tbody></table></div>'; };
+  var cnt = function(a, b){ return b ? a + ' van ' + b + ' (' + pct(a, b) + ')' : '–'; };
+  var rows = [];
+  [3,4,5].forEach(function(pp){ var b = S.byPar[pp]; if (b.n) rows.push(['Gemiddelde score op par ' + pp, b.s / b.n < 10 ? (b.s / b.n).toFixed(2).replace('.', ',') : one(b.s / b.n)]); });
+  rows.push(['Putts per hole', S.puttHoles ? (S.putts / S.puttHoles).toFixed(2).replace('.', ',') + ' · ' + one(S.putts / S.puttHoles * 18) + ' per 18 holes' : '–']);
+  rows.push(['Fairways geraakt', cnt(S.fw.h, S.fwN)]);
+  if (S.fwN - S.fw.h) rows.push(['Fairway gemist', 'links ' + S.fw.l + ' · rechts ' + S.fw.r + ' · kort ' + S.fw.s]);
+  rows.push(['Green in regulation', cnt(S.gir, S.girN)]);
+  h += '<section class="sec"><h2>Spel</h2>' + kv(rows) + '<p class="muted" style="margin:0">Fairways tellen op holes waar je ze hebt ingevuld, green in regulation op holes waar je putts hebt ingevuld.</p></section>';
+  if (S.holes) h += '<section class="sec"><h2>Scores per hole</h2>' + kv([['Eagle of beter', S.dist.e], ['Birdie', S.dist.b], ['Par', S.dist.p], ['Bogey', S.dist.bo], ['Dubbel bogey of meer', S.dist.d], ['Streep', S.picked]].map(function(r){ return [r[0], r[1] + ' (' + pct(r[1], S.holes) + ')']; })) + '</section>';
+  h += '<section class="sec"><h2>' + (rs.length < all.length ? 'Deze rondes' : 'Alle rondes') + '</h2><div class="card" style="padding:2px 14px">' + rs.map(histRow).join('') + '</div></section>';
+  return h;
+}
+function withText(r){ return r.players.length > 1 ? ' · met ' + r.players.slice(1).map(function(p){ return esc(p.name); }).join(', ') : ''; }
+function fmtDate(ms){ try { return new Date(ms).toLocaleDateString('nl-NL', { weekday:'short', day:'numeric', month:'short', year:'numeric' }); } catch (e) { return ''; } }
+function slagMee(n){ return n ? n + (n === 1 ? ' slag mee' : ' slagen mee') : ''; }
+
+function vPlay(){
+  var r = R(); if (!r) { view = { name:'home' }; return vHome(); }
+  var n = r.holes.length, i = Math.min(r.cur, n-1), hole = r.holes[i], multi = r.players.length > 1;
+  var pi = r.sel, p = r.players[pi], sc = p.scores[i], rc = recv(r,p,i), t = totals(r,p);
+  var h = '<nav class="bar"><button class="link" data-act="home">‹ Overzicht</button><span class="bar-t">' + esc(r.courseName) + '</span><button class="link" data-act="card" data-id="' + esc(r.id) + '">Scorekaart ›</button></nav>';
+  h += '<section class="hole"><button class="arrow" data-act="prev" aria-label="Vorige hole"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
+    '<div class="hole-mid"><div class="hole-n">Hole ' + (i+1) + '<small> van ' + n + '</small></div><div class="hole-meta">Par ' + hole.par + ' · SI ' + hole.si + (!multi && rc ? ' · ' + slagMee(rc) : '') + '</div></div>' +
+    '<button class="arrow" data-act="next" aria-label="Volgende hole"' + (i === n-1 ? ' disabled' : '') + '>›</button></section>';
+  if (multi) {
+    h += '<section class="list" aria-label="Spelers">';
+    r.players.forEach(function(q, k){
+      var s = q.scores[i], tq = totals(r,q), mee = recv(r,q,i);
+      h += '<button class="prow" data-act="selp" data-k="' + k + '" aria-pressed="' + (k === pi) + '"><span class="grow"><b>' + esc(q.name) + '</b><span class="muted">' +
+        (tq.played ? tq.strokes + ' slagen' + (q.ph != null ? ' · ' + tq.pts + ' ptn' : '') : (q.ph != null ? 'hcp ' + q.ph : 'geen handicap')) + (mee ? ' · ' + slagMee(mee) : '') + '</span></span>' +
+        (s != null && q.ph != null ? '<span class="muted">' + points(r,q,i) + ' ptn</span>' : '') +
+        '<span class="mk ' + markClass(s, hole.par) + '">' + shown(s) + '</span></button>';
+    });
+    h += '</section>';
+  } else {
+    var lab = sc == null ? 'Nog geen score' : scoreName(sc, hole.par) + (p.ph != null ? ' · ' + points(r,p,i) + (points(r,p,i) === 1 ? ' punt' : ' punten') : '');
+    h += '<section class="score"><div class="big ' + (sc == null ? 'none' : markClass(sc, hole.par)) + '">' + (sc == null ? '–' : sc === 'x' ? '✕' : sc) + '</div><div class="score-lab">' + esc(lab) + '</div></section>';
+  }
+  h += '<section class="voice" id="voice">' + voiceHTML() + '</section>';
+  if (multi) h += '<div class="muted" style="text-align:center">Knoppen hieronder: score voor <b>' + esc(p.name) + '</b></div>';
+  h += '<section class="pad" aria-label="Score kiezen">';
+  for (var s = 1; s <= 10; s++) h += '<button data-act="set" data-v="' + s + '"' + (sc === s ? ' class="cur"' : '') + '>' + s + '</button>';
+  h += '<button class="txt' + (sc === 'x' ? ' cur' : '') + '" data-act="set" data-v="x">Streep</button><button class="txt" data-act="set" data-v="">Wis</button></section>';
+  var pu = p.putts[i];
+  h += '<section class="row" style="justify-content:space-between"><span>Putts' + (multi ? ' van ' + esc(p.name) : ' op deze hole') + '</span><span class="step"><button data-act="putt" data-d="-1" aria-label="Minder putts"' + (pu == null ? ' disabled' : '') + '>−</button><output>' + (pu == null ? '–' : pu) + '</output><button data-act="putt" data-d="1" aria-label="Meer putts">+</button></span></section>';
+  var p0 = r.players[0], fwv = fwOf(r)[i], g = gir(r, i);
+  if (hole.par > 3) {
+    h += '<section class="row" style="justify-content:space-between"><span>Fairway' + (multi ? ' van ' + esc(p0.name) : '') + '</span><span class="seg fw">';
+    [['h','Raak'],['l','Links'],['r','Rechts'],['s','Kort']].forEach(function(o){ h += '<button data-act="fw" data-v="' + o[0] + '" aria-pressed="' + (fwv === o[0]) + '">' + o[1] + '</button>'; });
+    h += '</span></section>';
+  }
+  h += '<div class="muted">Green in regulation' + (multi ? ' (' + esc(p0.name) + ')' : '') + ': ' + (g == null ? (p0.scores[i] == null ? 'nog geen score' : p0.scores[i] === 'x' ? 'niet van toepassing' : 'vul je putts in') : '<b>' + (g ? 'ja' : 'nee') + '</b>') + '</div>';
+  h += '<section class="strip" aria-label="Alle holes">';
+  r.holes.forEach(function(x,j){ h += '<button data-act="goto" data-i="' + j + '"' + (j === i ? ' class="cur"' : '') + ' aria-label="Hole ' + (j+1) + '"><small>' + (j+1) + '</small><span>' + shown(p.scores[j]) + '</span></button>'; });
+  h += '</section>';
+  h += '<section class="tot"><div><b>' + (t.played ? t.strokes : '–') + '</b><span>' + (multi ? esc(p.name) + ': ' : '') + 'slagen na ' + t.played + (t.played === 1 ? ' hole' : ' holes') + '</span></div><div><b>' + (t.played - t.picked ? vsPar(t.strokes - t.par) : '–') + '</b><span>ten opzichte van par</span></div><div><b>' + (p.ph != null ? t.pts : '–') + '</b><span>' + (p.ph != null ? 'Stableford, hcp ' + p.ph : 'geen handicap') + '</span></div></section>';
+  var all = r.players.every(function(q){ return totals(r,q).played === n; });
+  h += '<button class="btn' + (i === n-1 || all ? ' pri' : '') + ' wide" data-act="finish">Ronde afsluiten</button>';
+  h += '<button class="btn wide" data-act="undo"' + ((undo[r.id] || []).length ? '' : ' disabled') + '>Laatste invoer ongedaan maken</button>';
+  h += '<details><summary>Wat kan ik zeggen?</summary><ul>' +
+    (multi ? '<li><q>' + esc(r.players[1].name) + ' vijf, ik birdie</q>: noem de naam en dan de score. Meerdere spelers in één zin kan. <q>Ik</q> ben jij; <q>speler twee</q> werkt ook.</li><li>Zonder naam geldt de score voor de gemarkeerde speler. Zijn alle scores binnen, dan gaat de app naar de volgende hole.</li>' :
+      '<li><q>Vijf</q> of <q>birdie</q>, <q>par</q>, <q>bogey</q>, <q>dubbel bogey</q>: score voor deze hole. Daarna gaat de app naar de volgende hole.</li>') +
+    '<li><q>Vijf, twee putts</q>: score met putts. Alleen <q>twee putts</q> kan ook.</li>' +
+    '<li><q>Fairway raak</q>, <q>links</q>, <q>rechts</q>, <q>kort</q>: jouw afslag op deze hole. Kan ook in één zin: <q>vijf, twee putts, links</q>.</li>' +
+    '<li><q>Hole zeven: vier</q>: score voor een andere hole verbeteren.</li>' +
+    '<li><q>Streep</q>: hole opgeraapt, telt als 0 punten.</li>' +
+    '<li><q>Volgende</q>, <q>vorige</q>, <q>hole twaalf</q>: bladeren.</li>' +
+    '<li><q>Herstel</q>: laatste invoer ongedaan maken.</li>' +
+    '<li><q>Ronde afsluiten</q>: ronde beëindigen en terug naar het overzicht.</li></ul></details>';
+  return h;
+}
+
+/* scorekaart als platte tekst, om te delen; de tabel staat tussen ``` zodat WhatsApp hem in vaste letterbreedte toont */
+function cardText(r){
+  var n = r.holes.length, multi = r.players.length > 1, L = [];
+  var pad = function(v, w){ v = String(v); while (v.length < w) v = ' ' + v; return v; };
+  var cell = function(v){ return v == null ? '-' : v === 'x' ? 'x' : v; };
+  L.push('*' + r.courseName + '*'); L.push(fmtDate(r.date)); L.push('');
+  r.players.forEach(function(p, k){
+    var t = totals(r, p), bits = [];
+    if (!t.played) bits.push('geen score');
+    else {
+      bits.push(t.strokes + ' slagen' + (t.played - t.picked ? ' (' + vsPar(t.strokes - t.par).replace('−', '-') + ')' : ''));
+      if (t.played < n) bits.push(t.played + ' van ' + n + ' holes');
+      if (t.picked) bits.push(t.picked + ' keer streep');
+      if (p.ph != null) bits.push(t.pts + ' Stableford-punten (playing handicap ' + p.ph + ')');
+      if (t.puttHoles) bits.push(t.putts + ' putts');
+      if (k === 0) { var st = stats(r); if (st.fwN) bits.push('fairways ' + st.fwHit + '/' + st.fwN); if (st.girN) bits.push('GIR ' + st.gir + '/' + st.girN); }
+    }
+    L.push((multi ? p.name + ': ' : '') + bits.join(', '));
+  });
+  var names = r.players.map(function(p){ return multi ? p.name.slice(0, 5) : 'Score'; });
+  var w = names.map(function(nm){ return Math.max(nm.length, 2) + 2; });
+  var row = function(a, b, cells){ return pad(a, 4) + pad(b, 5) + cells.map(function(c, k){ return pad(c, w[k]); }).join(''); };
+  var sumRow = function(label, from, to){
+    var par = 0, j; for (j = from; j < to; j++) par += r.holes[j].par;
+    return row(label, par, r.players.map(function(p){ var sm = 0, any = false; for (var j = from; j < to; j++) if (typeof p.scores[j] === 'number') { sm += p.scores[j]; any = true; } return any ? sm : '-'; }));
+  };
+  L.push(''); L.push('```'); L.push(row('Hole', 'Par', names));
+  r.holes.forEach(function(h, j){
+    L.push(row(j + 1, h.par, r.players.map(function(p){ return cell(p.scores[j]); })));
+    if (n === 18 && j === 8) L.push(sumRow('Uit', 0, 9));
+    if (n === 18 && j === 17) L.push(sumRow('In', 9, 18));
+  });
+  L.push(sumRow('Tot', 0, n)); L.push('```');
+  return L.join('\n');
+}
+function shareHTML(r){
+  return '<a class="btn wide share" href="https://wa.me/?text=' + encodeURIComponent(cardText(r)) + '" target="_blank" rel="noopener">Deel scorekaart via WhatsApp</a>' +
+    '<button class="btn wide" data-act="copycard" data-id="' + esc(r.id) + '">' + (copied === r.id ? 'Gekopieerd' : 'Kopieer scorekaart als tekst') + '</button>';
+}
+var copied = null, lastDone = null;
+function vCard(){
+  var r = state.rounds[view.id]; if (!r || r.deleted) { view = { name:'home' }; return vHome(); }
+  var n = r.holes.length, active = !r.finished, multi = r.players.length > 1, p0 = r.players[0], t = totals(r, p0);
+  var h = '<nav class="bar"><button class="link" data-act="' + (active ? 'resume' : view.from === 'stats' ? 'stats' : 'home') + '">‹ ' + (active ? 'Terug naar hole ' + (r.cur+1) : view.from === 'stats' ? 'Statistieken' : 'Overzicht') + '</button></nav>';
+  h += '<section class="sec"><h2>' + esc(r.courseName) + '</h2><div class="muted">' + esc(fmtDate(r.date)) + (!multi && p0.ph != null ? ' · playing handicap ' + p0.ph : '') + '</div></section>';
+  var tap = function(j){ return active ? ' class="tap" data-act="goto" data-i="' + j + '"' : ''; };
+  if (multi) {
+    h += '<div class="tablewrap"><table><thead><tr><th>Hole</th><th>Par</th><th>SI</th>' + r.players.map(function(q){ return '<th>' + esc(q.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var subM = function(label, from, to){
+      var par = 0, j; for (j = from; j < to; j++) par += r.holes[j].par;
+      return '<tr class="sub"><td>' + label + '</td><td>' + par + '</td><td></td>' + r.players.map(function(q){ var s = 0, any = false; for (var j = from; j < to; j++) if (typeof q.scores[j] === 'number') { s += q.scores[j]; any = true; } return '<td>' + (any ? s : '–') + '</td>'; }).join('') + '</tr>';
+    };
+    r.holes.forEach(function(x,j){
+      h += '<tr' + tap(j) + '><td>' + (j+1) + '</td><td>' + x.par + '</td><td>' + x.si + '</td>' + r.players.map(function(q){ return '<td><span class="mk ' + markClass(q.scores[j], x.par) + '">' + shown(q.scores[j]) + '</span></td>'; }).join('') + '</tr>';
+      if (n === 18 && j === 8) h += subM('Uit', 0, 9);
+      if (n === 18 && j === 17) h += subM('In', 9, 18);
+    });
+    h += subM('Totaal', 0, n);
+    h += '<tr><td colspan="3">Stableford</td>' + r.players.map(function(q){ return '<td><b>' + (q.ph != null ? totals(r,q).pts : '–') + '</b></td>'; }).join('') + '</tr>';
+    h += '<tr><td colspan="3">Playing handicap</td>' + r.players.map(function(q){ return '<td>' + (q.ph != null ? q.ph : '–') + '</td>'; }).join('') + '</tr>';
+    h += '<tr><td colspan="3">Handicap' + '</td>' + r.players.map(function(q){ return '<td>' + (q.hi != null ? esc(hiStr(q.hi)) : '–') + '</td>'; }).join('') + '</tr>';
+    h += '</tbody></table></div>';
+    h += '<p class="muted" style="margin:0">Cirkel = onder par, vierkant = boven par.</p>';
+  } else {
+    h += '<div class="tablewrap"><table><thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Score</th><th>Putts</th>' + (p0.ph != null ? '<th>Ptn</th>' : '') + '<th>Fw</th><th>GIR</th></tr></thead><tbody>';
+    var sub = function(label, from, to){
+      var a = { par:0, s:0, p:0, pts:0, any:false, anyP:false, fwN:0, fwHit:0, girN:0, gir:0 };
+      for (var j = from; j < to; j++) { a.par += r.holes[j].par; var v = p0.scores[j]; if (typeof v === 'number') { a.s += v; a.any = true; } if (p0.putts[j] != null) { a.p += p0.putts[j]; a.anyP = true; } a.pts += points(r,p0,j); var fj = fwOf(r)[j], gj = gir(r,j); if (fj) { a.fwN++; if (fj === 'h') a.fwHit++; } if (gj != null) { a.girN++; if (gj) a.gir++; } }
+      return '<tr class="sub"><td>' + label + '</td><td>' + a.par + '</td><td></td><td>' + (a.any ? a.s : '–') + '</td><td>' + (a.anyP ? a.p : '–') + '</td>' + (p0.ph != null ? '<td>' + a.pts + '</td>' : '') + '<td>' + (a.fwN ? a.fwHit + '/' + a.fwN : '–') + '</td><td>' + (a.girN ? a.gir + '/' + a.girN : '–') + '</td></tr>';
+    };
+    r.holes.forEach(function(x,j){
+      var v = p0.scores[j];
+      h += '<tr' + tap(j) + '><td>' + (j+1) + '</td><td>' + x.par + '</td><td>' + x.si + '</td><td><span class="mk ' + markClass(v, x.par) + '">' + shown(v) + '</span></td><td>' + (p0.putts[j] == null ? '–' : p0.putts[j]) + '</td>' + (p0.ph != null ? '<td>' + (v == null ? '–' : points(r,p0,j)) + '</td>' : '') + '<td>' + (fwOf(r)[j] ? FWS[fwOf(r)[j]] : '') + '</td><td>' + (gir(r,j) == null ? '' : gir(r,j) ? '✓' : '–') + '</td></tr>';
+      if (n === 18 && j === 8) h += sub('Uit', 0, 9);
+      if (n === 18 && j === 17) h += sub('In', 9, 18);
+    });
+    h += sub('Totaal', 0, n) + '</tbody></table></div>';
+    h += '<p class="muted" style="margin:0">' + t.played + ' van ' + n + ' holes ingevuld' + (t.played - t.picked ? ' · ' + vsPar(t.strokes - t.par) + ' ten opzichte van par' : '') + (t.picked ? ' · ' + t.picked + ' keer streep' : '') + '. Cirkel = onder par, vierkant = boven par.</p>';
+  }
+  var st = stats(r);
+  if (st.fwN || st.girN) h += '<p class="muted" style="margin:0">' + (multi ? esc(p0.name) + ': ' : '') +
+    (st.fwN ? 'fairways geraakt ' + st.fwHit + ' van ' + st.fwN : '') + (st.fwN && st.girN ? ' · ' : '') +
+    (st.girN ? 'green in regulation ' + st.gir + ' van ' + st.girN + ' (holes met putts)' : '') + '.' + (multi ? '' : ' Fw: ✓ raak, L links, R rechts, K kort.') + '</p>';
+  if (totals(r, p0).played || multi) h += shareHTML(r);
+  if (active) h += '<button class="btn pri wide" data-act="finish">Ronde afsluiten</button>';
+  else h += '<button class="btn wide" data-act="reopen">Ronde heropenen en verder invullen</button>';
+  h += '<button class="btn danger wide" data-act="delround">' + (view.confirm ? 'Zeker weten? Tik nog een keer om te verwijderen' : 'Ronde verwijderen') + '</button>';
+  return h;
+}
+
+function vCourse(){
+  var d = view.draft;
+  var h = '<nav class="bar"><button class="link" data-act="home">‹ Annuleren</button></nav>';
+  h += '<section class="sec"><h2>' + (d.id ? 'Baan wijzigen' : 'Baan toevoegen') + '</h2>' +
+    '<label class="field" for="cname">Naam van de baan of lus<input id="cname" type="text" maxlength="60" value="' + esc(d.name) + '" placeholder="Bijvoorbeeld: Noord"></label>' +
+    '<div class="row"><span>Aantal holes</span><span class="seg"><button data-act="count" data-v="9" aria-pressed="' + (d.holes.length === 9) + '">9</button><button data-act="count" data-v="18" aria-pressed="' + (d.holes.length === 18) + '">18</button></span></div></section>';
+  h += '<section class="card"><div class="hrow hhead"><span>Hole</span><span>Par</span><span>Stroke index</span></div>';
+  d.holes.forEach(function(x,j){
+    h += '<div class="hrow"><span class="hn">' + (j+1) + '</span><span class="seg">' + [3,4,5].map(function(p){ return '<button data-act="par" data-i="' + j + '" data-v="' + p + '" aria-pressed="' + (x.par === p) + '">' + p + '</button>'; }).join('') + '</span>' +
+      '<input id="si' + j + '" data-si="' + j + '" type="number" inputmode="numeric" min="1" max="18" value="' + x.si + '" aria-label="Stroke index hole ' + (j+1) + '"></div>';
+  });
+  h += '</section><p class="muted" style="margin:0">Par ' + parOf(d.holes) + '. De stroke index staat op de scorekaart van de baan en bepaalt op welke holes je een slag mee krijgt.</p>';
+  h += '<section class="sec"><h2>Tees</h2><p class="muted" style="margin:0">Course rating en slope per tee, voor deze ' + d.holes.length + ' holes. Hiermee wordt de playing handicap berekend. Ze staan op de scorekaart of het handicapbord van de baan.</p>';
+  if (d.tees.length) {
+    h += '<div class="card"><div class="trow hhead"><span>Tee</span><span>Rating</span><span>Slope</span><span></span></div>';
+    d.tees.forEach(function(t,j){
+      h += '<div class="trow"><input id="tn' + j + '" data-tf="name" data-j="' + j + '" type="text" maxlength="24" value="' + esc(t.name) + '" placeholder="Geel heren" aria-label="Naam tee ' + (j+1) + '">' +
+        '<input id="tc' + j + '" data-tf="cr" data-j="' + j + '" type="text" inputmode="decimal" maxlength="5" value="' + esc(hiStr(t.cr)) + '" aria-label="Course rating tee ' + (j+1) + '">' +
+        '<input id="ts' + j + '" data-tf="slope" data-j="' + j + '" type="text" inputmode="numeric" maxlength="3" value="' + esc(t.slope == null ? '' : t.slope) + '" aria-label="Slope tee ' + (j+1) + '">' +
+        '<button class="edit" data-act="deltee" data-j="' + j + '" aria-label="Tee ' + (j+1) + ' verwijderen">✕</button></div>';
+    });
+    h += '</div>';
+  }
+  h += '<button class="link" data-act="addtee" style="align-self:flex-start">+ Tee toevoegen</button></section>';
+  h += '<button class="btn pri wide" data-act="savecourse">Baan opslaan</button>';
+  if (d.id) h += '<button class="btn danger wide" data-act="delcourse">' + (view.confirm ? 'Zeker weten? Tik nog een keer om te verwijderen' : 'Baan verwijderen') + '</button>';
+  return h;
+}
+
+function render(){
+  var v = view.name;
+  $('#app').innerHTML = v === 'play' ? vPlay() : v === 'card' ? vCard() : v === 'course' ? vCourse() : v === 'stats' ? vStats() : vHome();
+}
+
+/* ---------- bediening ---------- */
+function go(v){ view = v; render(); window.scrollTo(0,0); }
+/* sluit de lopende ronde af en ga naar het hoofdscherm; een ronde zonder invoer wordt niet bewaard */
+function finishRound(){
+  var r = R(); if (!r) return;
+  if (dict && dict.active()) dict.stop().catch(function(){});
+  var any = r.players.some(function(p){ return p.scores.some(function(v){ return v != null; }) || p.putts.some(function(v){ return v != null; }); });
+  r.finished = true; if (!any) r.deleted = true;
+  lastDone = any ? r.id : null;
+  saveRound(r); quiet(); go({ name:'home' });
+}
+function quiet(){ heard = { said:'', msg:'', ok:true }; }
+document.addEventListener('click', function(ev){
+  var el = ev.target.closest('[data-act]'); if (!el) return;
+  var a = el.getAttribute('data-act'), r = R(), id = el.getAttribute('data-id');
+  if (a === 'mic') { micClick(); return; }
+  if (a !== 'delround' && a !== 'delcourse' && a !== 'dellast') view.confirm = false;
+  if (a === 'home') go({ name:'home' });
+  else if (a === 'resume') go({ name:'play' });
+  else if (a === 'card') go({ name:'card', id:id, from:view.name === 'stats' ? 'stats' : '' });
+  else if (a === 'stats') go({ name:'stats' });
+  else if (a === 'dellast') { if (!view.confirm) { view.confirm = true; render(); } else { var r4 = state.rounds[lastDone]; if (r4) { r4.deleted = true; saveRound(r4); } lastDone = null; go({ name:'home' }); } }
+  else if (a === 'pick') { var k = sel.indexOf(id); if (k >= 0) sel.splice(k,1); else sel.push(id); render(); }
+  else if (a === 'addplayer') { setup.players.push({ name:'', hi:'', tee:setup.players[0].tee }); render(); var f = $('#pn' + (setup.players.length - 1)); if (f) f.focus(); }
+  else if (a === 'addfriend') { setup.players.push({ name:el.getAttribute('data-name'), hi:el.getAttribute('data-hi'), tee:setup.players[0].tee }); render(); }
+  else if (a === 'delplayer') { setup.players.splice(+el.getAttribute('data-k'), 1); render(); }
+  else if (a === 'start') { lastDone = null; startRound(); }
+  else if (a === 'copycard') {
+    var rc = state.rounds[id]; if (!rc) return;
+    var done = function(){ copied = id; render(); setTimeout(function(){ copied = null; if (view.name !== 'play' && view.name !== 'course') render(); }, 2500); };
+    try { navigator.clipboard.writeText(cardText(rc)).then(done, function(){}); } catch (e) {}
+  }
+  else if (a === 'newcourse') go({ name:'course', draft:{ id:null, name:'', holes:clone(EXAMPLE.holes), tees:[] } });
+  else if (a === 'edit') { var c = courseById(id); if (c) go({ name:'course', draft:{ id: c.example ? null : c.id, name:c.name, holes:clone(c.holes), tees:clone(c.tees || []) } }); }
+  else if (a === 'count') { var d = view.draft, n = +el.getAttribute('data-v'); while (d.holes.length < n) d.holes.push({ par:4, si:d.holes.length+1 }); d.holes.length = n; render(); }
+  else if (a === 'par') { view.draft.holes[+el.getAttribute('data-i')].par = +el.getAttribute('data-v'); render(); }
+  else if (a === 'addtee') { view.draft.tees.push({ name:'', cr:null, slope:null }); render(); var tf = $('#tn' + (view.draft.tees.length - 1)); if (tf) tf.focus(); }
+  else if (a === 'deltee') { view.draft.tees.splice(+el.getAttribute('data-j'), 1); render(); }
+  else if (a === 'savecourse') saveCourse();
+  else if (a === 'delcourse') { if (!view.confirm) { view.confirm = true; render(); } else { var c2 = state.courses[view.draft.id]; if (c2) { c2.deleted = true; saveDoc('courses', c2); } sel = []; go({ name:'home' }); } }
+  else if (a === 'delround') { if (!view.confirm) { view.confirm = true; render(); } else { var r2 = state.rounds[view.id]; if (r2) { r2.deleted = true; saveRound(r2); } go({ name:'home' }); } }
+  else if (a === 'reopen') { var r3 = state.rounds[view.id]; if (r3) { closeOthers(r3.id); r3.finished = false; saveRound(r3); go({ name:'play' }); } }
+  else if (!r) return;
+  else if (a === 'finish') finishRound();
+  else if (a === 'prev' || a === 'next') { var t = r.cur + (a === 'next' ? 1 : -1); if (t >= 0 && t < r.holes.length) { r.cur = t; r.sel = 0; saveRound(r); quiet(); render(); } }
+  else if (a === 'goto') { r.cur = +el.getAttribute('data-i'); saveRound(r); quiet(); go({ name:'play' }); }
+  else if (a === 'selp') { r.sel = +el.getAttribute('data-k'); saveRound(r); render(); }
+  else if (a === 'set') {
+    var v = el.getAttribute('data-v'), sc = v === '' ? null : v === 'x' ? 'x' : +v, was = r.players[r.sel].scores[r.cur];
+    commit(r, r.sel, r.cur, sc == null ? { score:null, putts:null } : { score:sc });
+    if (sc != null && was == null && r.players.length > 1) { var q = nextOpen(r, r.sel, r.cur); if (q >= 0) r.sel = q; }   // door naar de volgende speler zonder score
+    saveRound(r); quiet(); render();
+  }
+  else if (a === 'fw') { var fv = el.getAttribute('data-v'); commit(r, 0, r.cur, { fw: fwOf(r)[r.cur] === fv ? null : fv }); saveRound(r); quiet(); render(); }
+  else if (a === 'putt') { var pu = r.players[r.sel].putts[r.cur], dlt = +el.getAttribute('data-d'); var np = pu == null ? (dlt > 0 ? 0 : null) : pu + dlt; if (np != null && np < 0) np = null; if (np != null && np > 10) np = 10; commit(r, r.sel, r.cur, { putts:np }); saveRound(r); render(); }
+  else if (a === 'undo') { var res = applyCmd({ undo:true }); heard = { said:'', msg:res.msg, ok:res.ok }; render(); }
+  else if (a === 'cmd') { var inp = $('#cmd'); if (inp && inp.value.trim()) { var tx = inp.value; inp.value = ''; handleText(tx); } }
+});
+document.addEventListener('keydown', function(ev){
+  if (ev.key === 'Enter' && ev.target.id === 'cmd') { ev.preventDefault(); var tx = ev.target.value; ev.target.value = ''; handleText(tx); }
+});
+function onField(ev){
+  var t = ev.target; if (!t || !t.getAttribute) return;
+  if (t.id === 'keep') { state.settings.keep = t.checked; persistLocal(); }
+  else if (t.id === 'speak') { state.settings.speak = t.checked; persistLocal(); }
+  else if (t.id === 'c1') { sel = t.value ? [t.value] : []; if (ev.type === 'change') render(); }
+  else if (t.id === 'c2') { sel = t.value ? [sel[0], t.value] : [sel[0]]; if (ev.type === 'change') render(); }
+  else if (t.id === 'cq') { cq = t.value; var q = norm(cq); Array.prototype.forEach.call(document.querySelectorAll('[data-cn]'), function(el){ el.hidden = !!q && el.getAttribute('data-cn').indexOf(q) < 0 && !el.querySelector('[aria-pressed="true"]'); }); }
+  else if (t.id === 'slim') { statLim = +t.value; if (ev.type === 'change') render(); }
+  else if (t.id === 'cname') view.draft.name = t.value;
+  else if (t.hasAttribute('data-si')) { var n = Math.round(+t.value); if (n >= 1 && n <= 18) view.draft.holes[+t.getAttribute('data-si')].si = n; }
+  else if (t.hasAttribute('data-tf')) {
+    var te = view.draft.tees[+t.getAttribute('data-j')], f = t.getAttribute('data-tf'); if (!te) return;
+    if (f === 'name') te.name = t.value; else { var num = parseFloat(String(t.value).replace(',', '.')); te[f] = isNaN(num) ? null : num; }
+  }
+  else if (t.hasAttribute('data-pf')) {
+    var k = +t.getAttribute('data-k'), pl = setup.players[k], pf = t.getAttribute('data-pf'); if (!pl) return;
+    pl[pf] = t.value;
+    if (k === 0) { state.settings.myName = pl.name.trim() || 'Ik'; state.settings.hi = parseHi(pl.hi); if (pf === 'tee') state.settings.tee = pl.tee; persistLocal(); }
+    var line = $('#pl' + k); if (line) line.textContent = phLine(pl);
+  }
+}
+document.addEventListener('input', onField);
+document.addEventListener('change', onField);
+function closeOthers(keep){ rounds().forEach(function(r){ if (!r.finished && r.id !== keep) { r.finished = true; saveRound(r); } }); }
+function startRound(){
+  var cs = selCourses(); if (!cs.length) return;
+  closeOthers(null);
+  var holes = [], names = teeNames(cs); cs.forEach(function(c){ c.holes.forEach(function(h){ holes.push({ par:h.par, si:h.si }); }); });
+  var players = setup.players.filter(function(pl, k){ return k === 0 || pl.name.trim(); }).map(function(pl, k){
+    var hi = parseHi(pl.hi), tee = pickTee(pl.tee, names);
+    return { name:pl.name.trim() || (k === 0 ? 'Ik' : 'Speler ' + (k+1)), hi:hi, tee:tee, ph:calcPH(hi, cs, tee),
+      scores:holes.map(function(){ return null; }), putts:holes.map(function(){ return null; }) };
+  });
+  if (players[0].tee) { state.settings.tee = players[0].tee; }
+  var r = { id:uid('r'), courseName:cs.map(function(c){ return c.name; }).join(' + '), holes:holes, date:Date.now(), players:players, cur:0, sel:0, finished:false };
+  saveRound(r); sel = []; setup.players = [setup.players[0]]; quiet(); go({ name:'play' });
+}
+function saveCourse(){
+  var d = view.draft, c = { id:d.id || uid('c'), name:(d.name || '').trim() || 'Nieuwe baan', holes:d.holes.map(function(h,j){ return { par:h.par, si:h.si || j+1 }; }),
+    tees:d.tees.filter(function(t){ return t.name.trim() && t.cr > 0 && t.slope > 0; }).map(function(t){ return { name:t.name.trim(), cr:t.cr, slope:t.slope }; }) };
+  saveDoc('courses', c); sel = []; go({ name:'home' });
+}
+
+/* ---------- start ---------- */
+if (R()) view = { name:'play' };
+render();
+updateSync();
+
+/* spraakherkenning van de browser (Chrome, Safari), vast op Nederlands; zelfde vorm als de rest van de app verwacht */
+function makeDict(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+  var rec = null, want = false, st = 'idle', err = null, pending = null, hs = null, hp = null, hf = null;
+  function set(s, reason){ st = s; if (hs) hs({ state:s, reason:reason }); }
+  function code(){ return err === 'not-allowed' || err === 'service-not-allowed' ? 'not_granted' : err === 'language-not-supported' ? 'unavailable' : err === 'network' || err === 'audio-capture' ? 'upstream_error' : 'stopped'; }
+  function open(){
+    err = null;
+    rec = new SR(); rec.lang = 'nl-NL'; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onstart = function(){ if (pending) { pending.res(); pending = null; } if (st !== 'listening') set('listening'); };
+    rec.onresult = function(ev){
+      var interim = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var r = ev.results[i], t = r[0] ? r[0].transcript : '';
+        if (r.isFinal) { if (hp) hp({ text:'' }); if (t.trim() && hf) hf({ text:t.trim() }); }
+        else interim += t;
+      }
+      if (interim.trim() && hp) hp({ text:interim.trim() });
+    };
+    rec.onerror = function(ev){ err = ev.error; };
+    rec.onend = function(){
+      rec = null;
+      // de browser stopt na elke zin of stilte; zolang de gebruiker niet stopt, luisteren we door
+      if (want && (!err || err === 'no-speech') && !document.hidden) { try { open(); return; } catch (e) { err = 'network'; } }
+      want = false;
+      var c = code();
+      if (pending) { pending.rej({ code:c }); pending = null; }
+      set('idle', c);
+    };
+    rec.start();
+  }
+  document.addEventListener('visibilitychange', function(){ if (document.hidden && rec) { want = false; try { rec.abort(); } catch (e) {} } });
+  return {
+    active: function(){ return st !== 'idle'; },
+    start: function(){ return new Promise(function(res, rej){
+      if (st !== 'idle') { res(); return; }
+      want = true; pending = { res:res, rej:rej }; set('starting');
+      try { open(); } catch (e) { want = false; pending = null; rec = null; set('idle', 'upstream_error'); rej({ code:'upstream_error' }); }
+    }); },
+    stop: function(){ want = false; if (rec) { if (st === 'listening') set('finishing'); try { rec.stop(); } catch (e) {} } return Promise.resolve(); },
+    onState: function(f){ hs = f; }, onPartial: function(f){ hp = f; }, onFinal: function(f){ hf = f; }
+  };
+}
+function makeTts(){
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return null;
+  return { speak: function(text){ return new Promise(function(res){
+    try { var u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.onend = u.onerror = function(){ res(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { res(); }
+  }); } };
+}
+dict = makeDict(); dictKnown = true; tts = makeTts();
+if (dict) {
+  dict.onState(function(e){ micState = e.state; updateVoice(); });
+  dict.onPartial(function(e){ var el = $('#heard'); if (el && e.text) el.innerHTML = '<div class="said">' + esc(e.text) + '…</div>'; });
+  dict.onFinal(onFinal);
+}
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function(){});
+</script>
+</body>
+</html>

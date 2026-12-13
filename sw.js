@@ -18,6 +18,19 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   // Never cache API calls — those need fresh responses.
   if (url.pathname.startsWith('/api/')) return;
+  // De scorekaart: eerst het netwerk (zodat updates direct aankomen), de cache alleen als er geen verbinding is.
+  if (url.pathname === '/score' || url.pathname === '/score.html') {
+    e.respondWith(
+      fetch(e.request).then(res => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(e.request, { ignoreSearch: true }))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
       if (e.request.method === 'GET' && res.ok) {
