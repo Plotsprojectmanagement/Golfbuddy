@@ -18,8 +18,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   // Never cache API calls — those need fresh responses.
   if (url.pathname.startsWith('/api/')) return;
-  // De scorekaart en de swinganalyse: eerst het netwerk (zodat updates direct aankomen), de cache alleen als er geen verbinding is.
-  if (['/score', '/score.html', '/swing', '/swing.html'].includes(url.pathname)) {
+  // De pagina's van de app: eerst het netwerk (zodat updates direct aankomen), de cache alleen als er geen verbinding is.
+  if (['/', '/index.html', '/score', '/score.html', '/swing', '/swing.html'].includes(url.pathname)) {
     e.respondWith(
       fetch(e.request).then(res => {
         if (res.ok) {

@@ -39,6 +39,11 @@
       display: flex; align-items: center; justify-content: space-between;
       box-shadow: 0 1px 3px rgba(0,0,0,0.1); z-index: 10; gap: 8px;
     }
+    /* hoofdmenu, gelijk aan /score en /swing */
+    .tabs { display: flex; gap: 5px; padding: 8px 10px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--border); flex: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 8px 11px; border-radius: 999px; border: 1px solid var(--border); background: white; color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; }
+    .tabs a[aria-current="page"] { background: var(--green-dark); border-color: var(--green-dark); color: white; }
     header h1 { margin: 0; font-size: 17px; font-weight: 600; }
     header .sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
     .header-actions { display: flex; gap: 6px; align-items: center; }
@@ -188,6 +193,13 @@
       <button class="header-btn" id="reset" title="Nieuw gesprek">Nieuw</button>
     </div>
   </header>
+  <!-- hoofdmenu: een nieuw onderdeel is één extra regel hier (en dezelfde regel in score.html en swing.html) -->
+  <nav class="tabs" aria-label="Onderdelen">
+    <a href="/score" data-tab="round">Ronde</a>
+    <a href="/" data-tab="rules" aria-current="page">Golfregels</a>
+    <a href="/score#stats" data-tab="stats">Statistieken</a>
+    <a href="/swing" data-tab="swing">Swing</a>
+  </nav>
 
   <div id="chat">
     <div class="empty-state" id="empty">
