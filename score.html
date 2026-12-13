@@ -98,13 +98,14 @@ a.btn.share{background:var(--accent);color:var(--accent-ink);border-color:var(--
 .mic{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;border-radius:34px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:19px;padding:10px 20px}
 .mic svg{width:28px;height:28px;flex:none}
 .mic.sm{min-height:54px;font-size:17px}
-#hvoice:empty{display:none}
+#hvoice:empty,#hvoice .heard:empty{display:none}
 .mic.on{background:var(--alert);color:#fff;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--alert) 22%,transparent)}}
 @media (prefers-reduced-motion: reduce){.mic.on{animation:none}}
 .heard{min-height:2.8em;font-size:16px;text-align:center}
 .heard .said{color:var(--muted);font-style:italic}
 .heard .ok{font-weight:600}
+.prof .ok{font-weight:600;color:var(--accent)}
 .heard .bad{color:var(--alert);font-weight:600}
 .cmd{display:flex;gap:8px}
 .cmd input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;min-height:48px}
@@ -235,6 +236,7 @@ var cq = '';   // zoektekst boven de banenlijst
 var undo = {};
 var heard = { said:'', msg:'', ok:true };
 function hiStr(v){ return v == null ? '' : String(v).replace('.', ','); }
+sel = favSel();
 var setup = { players:[{ name:state.settings.myName || 'Ik', hi:hiStr(state.settings.hi), tee:state.settings.tee || '' }] };
 
 function $(s){ return document.querySelector(s); }
@@ -300,6 +302,13 @@ function updateSync(){
 
 /* ---------- playing handicap uit de baan ---------- */
 function parseHi(v){ if (v == null) return null; var s = String(v).trim().replace(',', '.'); if (s === '' || isNaN(+s)) return null; return Math.max(-9, Math.min(54, +s)); }
+/* favoriete baan uit Mijn gegevens: één baan, of twee lussen van 9 holes */
+function favSel(){
+  var f = (state.settings.fav || []).filter(function(id){ var c = courseById(id); return c && !c.deleted; });
+  if (f.length > 1 && !f.every(function(id){ return courseById(id).holes.length === 9; })) f.length = 1;
+  return f.slice(0, 2);
+}
+function sameSel(a, b){ return a.length === b.length && a.every(function(id, i){ return id === b[i]; }); }
 function selCourses(){ return sel.map(courseById).filter(Boolean); }
 function teeNames(cs){
   if (!cs.length) return [];
@@ -782,6 +791,7 @@ function vHome(){
     h += '<section class="card sec"><h2>Ronde opgeslagen</h2><div><b>' + esc(ld.courseName) + '</b><div class="muted">' + tl.played + ' van ' + ld.holes.length + ' holes' + (tl.played ? ' · ' + tl.strokes + ' slagen' : '') + (ld.players[0].ph != null ? ' · ' + tl.pts + ' ptn' : '') + withText(ld) + '</div></div>' +
       shareHTML(ld) + '<button class="btn wide" data-act="card" data-id="' + esc(ld.id) + '">Bekijk scorekaart</button><p class="muted" style="margin:0">Deze ronde is bewaard en telt mee in je statistieken.</p><button class="btn danger wide" data-act="dellast">' + (view.confirm ? 'Zeker weten? Tik nog een keer om te verwijderen' : 'Niet bewaren: verwijder deze ronde') + '</button></section>';
   }
+  h += profileCard();
   var bc = [c1, c2].filter(Boolean);
   h += bc.length ? banner(bc.map(function(c){ return c.name; }).join(' + '), bc.map(function(c){ return c.name; }).join(' + '), bc.reduce(function(s,c){ return s + c.holes.length; }, 0) + ' holes · par ' + bc.reduce(function(s,c){ return s + parOf(c.holes); }, 0))
     : banner('golfscore', 'Golfscore', 'Kies een baan en start je ronde');
@@ -795,6 +805,7 @@ function vHome(){
       (c2 ? '<button class="edit" data-act="edit" data-id="' + esc(c2.id) + '">Wijzig</button>' : '') + '</span></label>' +
       '<div class="muted">' + (c2 ? c2.holes.length + ' holes · par ' + parOf(c2.holes) + '. ' : '') + 'Staat de combinatie van deze twee lussen als één baan van 18 holes in de lijst, kies dan die.</div>';
   }
+  if (c1) h += sameSel(sel, favSel()) ? '<div class="muted">★ Je favoriete baan</div>' : '<button class="link" data-act="fav" style="align-self:flex-start">☆ Maak dit mijn favoriete baan</button>';
   h += '<button class="link" data-act="newcourse" style="align-self:flex-start">+ Baan toevoegen</button></section>';
 
   var cs = selCourses(), names = teeNames(cs);
@@ -841,6 +852,41 @@ function histRow(r){
   return '<button class="hist" data-act="card" data-id="' + esc(r.id) + '"><span class="grow"><b>' + esc(r.courseName) + '</b><br><span class="muted">' + esc(fmtDate(r.date)) + ' · ' + t.played + ' van ' + r.holes.length + ' holes' + (p.ph != null ? ' · ' + t.pts + ' ptn' : '') + withText(r) + '</span></span><span class="num">' + (t.played ? t.strokes + ' <small class="muted">' + vsPar(t.strokes - t.par) + '</small>' : '–') + '</span></button>';
 }
 /* statistieken over alle bewaarde rondes; alleen de hoofdspeler (speler 1) telt mee */
+function vProfile(){
+  var d = view.draft, all = courses(), c1 = d.fav[0] ? courseById(d.fav[0]) : null, c2 = d.fav[1] ? courseById(d.fav[1]) : null;
+  var cs = [c1, c2].filter(Boolean), names = teeNames(cs), tee = pickTee(d.tee, names);
+  var h = '<nav class="bar"><button class="link" data-act="home">‹ Annuleren</button></nav><section class="sec"><h2>Mijn gegevens</h2>' +
+    '<p class="muted" style="margin:0">Deze gegevens worden bij elke nieuwe ronde vooraf ingevuld. Ze staan alleen op dit toestel.</p>' +
+    '<div class="plg"><label class="field" for="pfn">Naam<input id="pfn" type="text" maxlength="24" autocomplete="off" value="' + esc(d.name) + '"></label>' +
+    '<label class="field" for="pfh">Handicap<input id="pfh" type="text" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="18,4" value="' + esc(d.hi) + '"></label></div>' +
+    '<label class="field" for="pf1">Favoriete baan<span class="selrow">' + courseSelect('pf1', all, d.fav[0], 'Geen favoriete baan') + '</span></label>';
+  if (c1 && c1.holes.length === 9)
+    h += '<label class="field" for="pf2">Tweede lus<span class="selrow">' + courseSelect('pf2', all.filter(function(c){ return c.holes.length === 9; }), d.fav[1], 'Geen, ik speel 9 holes') + '</span></label>';
+  if (names.length)
+    h += '<label class="field" for="pft">Mijn tee<select id="pft">' + names.map(function(n){ return '<option' + (n === tee ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>';
+  else h += '<p class="muted" style="margin:0">Kies een favoriete baan om ook je vaste tee in te stellen.</p>';
+  var hi = parseHi(d.hi);
+  if (cs.length && hi != null) { var ph = calcPH(hi, cs, tee); if (ph != null) h += '<div class="muted">Playing handicap op deze baan: <b>' + ph + '</b></div>'; }
+  h += '<button class="btn pri wide" data-act="saveprofile">Opslaan</button></section>';
+  return h;
+}
+function openProfile(){ var st = state.settings; go({ name:'profile', draft:{ name:st.myName && st.myName !== 'Ik' ? st.myName : '', hi:hiStr(st.hi), tee:st.tee || '', fav:favSel() } }); }
+function saveProfile(){
+  var d = view.draft, st = state.settings, cs = d.fav.map(courseById).filter(Boolean), names = teeNames(cs);
+  st.myName = d.name.trim() || 'Ik'; st.hi = parseHi(d.hi); st.fav = d.fav.slice();
+  if (names.length) st.tee = pickTee(d.tee, names);
+  persistLocal();
+  setup.players[0] = { name:st.myName, hi:hiStr(st.hi), tee:st.tee || '' };
+  sel = favSel(); profSaved = true; go({ name:'home' });
+}
+var profSaved = false;
+function profileCard(){
+  var st = state.settings, f = favSel().map(courseById), bits = [];
+  bits.push(st.hi != null ? 'Handicap ' + hiStr(st.hi) : 'Nog geen handicap');
+  bits.push(f.length ? 'Favoriet: ' + f.map(function(c){ return c.name; }).join(' + ') : 'Nog geen favoriete baan');
+  return '<section class="card sec prof"><div class="row"><div class="grow"><b>' + esc(st.myName && st.myName !== 'Ik' ? st.myName : 'Mijn gegevens') + '</b><div class="muted">' + esc(bits.join(' · ')) + '</div></div>' +
+    '<button class="edit" data-act="profile">Wijzig</button></div>' + (profSaved ? '<div class="ok" role="status">Je gegevens zijn opgeslagen.</div>' : '') + '</section>';
+}
 function vStats(){
   var all = rounds().filter(function(r){ return r.finished; });
   var h = '<nav class="bar"><button class="link" data-act="home">‹ Overzicht</button></nav><section class="sec"><h2>Statistieken</h2>';
@@ -1080,11 +1126,11 @@ function vCourse(){
 
 function render(){
   var v = view.name;
-  $('#app').innerHTML = v === 'play' ? vPlay() : v === 'card' ? vCard() : v === 'course' ? vCourse() : v === 'stats' ? vStats() : vHome();
+  $('#app').innerHTML = v === 'play' ? vPlay() : v === 'card' ? vCard() : v === 'course' ? vCourse() : v === 'stats' ? vStats() : v === 'profile' ? vProfile() : vHome();
 }
 
 /* ---------- bediening ---------- */
-function go(v){ view = v; render(); window.scrollTo(0,0); }
+function go(v){ if (v.name === 'home' && !sel.length) sel = favSel(); if (v.name !== 'home') profSaved = false; view = v; render(); window.scrollTo(0,0); }
 /* sluit de lopende ronde af en ga naar het hoofdscherm; een ronde zonder invoer wordt niet bewaard */
 function finishRound(){
   var r = R(); if (!r) return;
@@ -1104,6 +1150,9 @@ document.addEventListener('click', function(ev){
   else if (a === 'resume') go({ name:'play' });
   else if (a === 'card') go({ name:'card', id:id, from:view.name === 'stats' ? 'stats' : '' });
   else if (a === 'stats') go({ name:'stats' });
+  else if (a === 'profile') openProfile();
+  else if (a === 'saveprofile') saveProfile();
+  else if (a === 'fav') { state.settings.fav = sel.slice(); persistLocal(); render(); }
   else if (a === 'dellast') { if (!view.confirm) { view.confirm = true; render(); } else { var r4 = state.rounds[lastDone]; if (r4) { r4.deleted = true; saveRound(r4); } lastDone = null; go({ name:'home' }); } }
   else if (a === 'pick') { var k = sel.indexOf(id); if (k >= 0) sel.splice(k,1); else sel.push(id); render(); }
   else if (a === 'addplayer') { setup.players.push({ name:'', hi:'', tee:setup.players[0].tee }); render(); var f = $('#pn' + (setup.players.length - 1)); if (f) f.focus(); }
@@ -1146,6 +1195,15 @@ document.addEventListener('keydown', function(ev){
 });
 function onField(ev){
   var t = ev.target; if (!t || !t.getAttribute) return;
+  if (view.name === 'profile' && /^pf/.test(t.id)) {
+    var d = view.draft;
+    if (t.id === 'pfn') d.name = t.value; else if (t.id === 'pfh') d.hi = t.value; else if (t.id === 'pft') { d.tee = t.value; if (ev.type === 'change') render(); }
+    else if (t.id === 'pf1') { d.fav = t.value ? [t.value] : []; if (ev.type === 'change') render(); }
+    else if (t.id === 'pf2') { d.fav = t.value ? [d.fav[0], t.value] : [d.fav[0]]; if (ev.type === 'change') render(); }
+    else return;
+    if (t.id === 'pfh' && ev.type === 'change') render();
+    return;
+  }
   if (t.id === 'keep') { state.settings.keep = t.checked; persistLocal(); }
   else if (t.id === 'speak') { state.settings.speak = t.checked; persistLocal(); }
   else if (t.id === 'c1') { hheard = { said:'', msg:'', ok:true }; sel = t.value ? [t.value] : []; if (ev.type === 'change') render(); }
