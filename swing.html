@@ -49,6 +49,15 @@ h1{font-family:var(--display);font-weight:600;font-size:20px;letter-spacing:.03e
 .vw{position:relative;display:inline-block;line-height:0;align-self:center}
 .vw video{display:block;max-width:100%;max-height:58vh;max-height:max(240px,calc(100dvh - 400px))}
 .loaded .intro{display:none}
+.vw.yt{display:block;width:100%;aspect-ratio:16/9;align-self:center}
+.vw.yt.short{width:auto;height:max(240px,calc(100dvh - 400px));aspect-ratio:9/16;max-width:100%}
+.vw.yt iframe,.vw.yt>div:first-child{position:absolute;inset:0;width:100%;height:100%;border:0}
+.or{font-size:13px;color:#9FB0A6}
+.ytin{display:flex;flex-direction:column;gap:6px}
+.ytin input{width:100%;border-radius:10px;border:1px solid #4A5A51;background:#17211C;color:#fff;padding:10px 12px;min-height:48px;font-size:16px}
+.ytin button{border:0;border-radius:10px;background:#2E8B57;color:#fff;font-weight:600;padding:0 14px;min-height:48px}
+.empty a{color:#9BE0B8;font-weight:600}
+.empty .err{color:#FFB4A9;margin:0}
 .vw canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .drawing .vw canvas{pointer-events:auto;touch-action:none;cursor:crosshair}
 .empty{display:flex;flex-direction:column;gap:8px;align-items:stretch;justify-content:center;padding:16px;width:100%;color:#C9D3CC;font-size:15px;line-height:1.35;text-align:center}
@@ -121,18 +130,75 @@ var mode = 'one', rate = 0.25, tool = null, color = '#FFE14A', last = 0, FRAME =
 function $(s, r){ return (r || document).querySelector(s); }
 function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
 function slotEl(i){ return $('.slot[data-slot="' + i + '"]'); }
-function vid(i){ return $('video', slotEl(i)); }
-function active(){ return slots.map(function(s, i){ return s.url && (mode === 'two' || i === 0) ? i : -1; }).filter(function(i){ return i >= 0; }); }
+function vid(i){ var s = slots[i]; return s.yt ? (s.ready ? s.proxy : null) : $('video', slotEl(i)); }
+/* ---------- YouTube: de video blijft bij YouTube en speelt in hun eigen speler; wij sturen die alleen aan ---------- */
+function ytId(u){
+  u = String(u || '').trim();
+  var m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/) || u.match(/^([A-Za-z0-9_-]{11})$/);
+  return m ? { id:m[1], short:/\/shorts\//.test(u) } : null;
+}
+var ytWait = null;
+function ytApi(){
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (!ytWait) ytWait = new Promise(function(res, rej){
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function(){ if (prev) prev(); res(); };
+    var sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = function(){ ytWait = null; rej(); };
+    document.head.appendChild(sc);
+  });
+  return ytWait;
+}
+function ytFail(i, msg){ slots[i] = { url:null, sync:0, shapes:[], err:msg }; renderSlot(i); }
+function ytProxy(i, p){
+  var box = function(){ return $('.vw', slotEl(i)); };
+  return {
+    get currentTime(){ return p.getCurrentTime() || 0; },
+    set currentTime(t){ var st = p.getPlayerState(), was = st !== 1 && st !== 3; p.seekTo(t, true); if (was) p.pauseVideo(); setTimeout(function(){ tick(i); }, 200); },
+    get duration(){ return p.getDuration() || 0; },
+    get paused(){ var st = p.getPlayerState(); return st !== 1 && st !== 3; },
+    get ended(){ return p.getPlayerState() === 0; },
+    set playbackRate(r){ p.setPlaybackRate(Math.max(0.25, r)); },   // YouTube gaat niet langzamer dan een kwart
+    play: function(){ p.playVideo(); return Promise.resolve(); },
+    pause: function(){ p.pauseVideo(); },
+    get clientWidth(){ var b = box(); return b ? b.clientWidth : 0; },
+    get clientHeight(){ var b = box(); return b ? b.clientHeight : 0; }
+  };
+}
+function wireYt(i){
+  var s = slots[i];
+  wireCanvas(i);
+  if (window.ResizeObserver) new ResizeObserver(function(){ fit(i); }).observe($('.vw', slotEl(i)));
+  ytApi().then(function(){
+    if (slots[i] !== s) return;
+    s.player = new YT.Player('yt' + i, { videoId:s.yt.id, host:'https://www.youtube-nocookie.com',
+      playerVars:{ playsinline:1, controls:0, rel:0, modestbranding:1, disablekb:1, fs:0, iv_load_policy:3 },
+      events:{
+        onReady: function(){ if (slots[i] !== s) return; try { s.player.mute(); } catch (e) {} s.proxy = ytProxy(i, s.player); s.ready = true; s.proxy.playbackRate = rate; fit(i); tick(i); },
+        onStateChange: function(e){ if (slots[i] !== s) return; if (e.data === 0) pauseAll(); setPlayLabel(); if (e.data === 1) requestAnimationFrame(loop); tick(i); },
+        onError: function(e){ if (slots[i] !== s) return; ytFail(i, e.data === 101 || e.data === 150 ? 'De maker van deze video staat afspelen buiten YouTube niet toe. Kies een andere video.' : 'Deze YouTube-video kan niet worden geladen. Controleer de link of kies een andere video.'); }
+      } });
+  }).catch(function(){ if (slots[i] === s) ytFail(i, 'YouTube is nu niet bereikbaar. Controleer je verbinding en probeer het opnieuw.'); });
+}
+function active(){ return slots.map(function(s, i){ return s.url && s.ready !== false && (mode === 'two' || i === 0) ? i : -1; }).filter(function(i){ return i >= 0; }); }
 function fmt(t){ t = Math.max(0, t || 0); var m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); }
 
 function renderSlot(i){
   var s = slots[i], el = slotEl(i), h = '<h2>' + NAMES[i] + '</h2>';
   if (!s.url) {
     h += '<div class="frame"><div class="empty">' +
-      (i === 0 ? 'Film je swing of kies een video van je toestel.' : 'Kies een video om naast je eigen swing te zetten, bijvoorbeeld een swing van een pro die je op je toestel hebt opgeslagen.') +
+      (i === 0 ? 'Film je swing of kies een video van je toestel.' : 'Zet een swing naast die van jou: een video van je toestel of een pro op YouTube.') +
       (i === 0 ? '<label class="pick pri">Film mijn swing<input type="file" accept="video/*" capture="environment" data-file="' + i + '"></label>' : '') +
       '<label class="pick' + (i === 1 ? ' pri' : '') + '">Kies een video<input type="file" accept="video/*" data-file="' + i + '"></label>' +
+      (i === 1 ? '<span class="or">of plak een link naar een swing van een pro op YouTube</span>' +
+        '<form class="ytin" novalidate data-ytform="' + i + '"><input type="url" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…" aria-label="YouTube-link"><button type="submit">Laad</button></form>' +
+        (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') +
+        '<a href="https://www.youtube.com/results?search_query=pro+golf+swing+slow+motion+down+the+line" target="_blank" rel="noopener">Zoek een pro-swing op YouTube ↗</a>' : '') +
       '</div></div>';
+  } else if (s.yt) {
+    h += '<div class="frame"><div class="vw yt' + (s.yt.short ? ' short' : '') + '"><div id="yt' + i + '"></div><canvas aria-label="Tekenlaag ' + NAMES[i] + '"></canvas></div></div>' +
+      '<div class="scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Positie in ' + NAMES[i] + '" data-scrub="' + i + '"><span data-time="' + i + '">0:00.00</span></div>' +
+      '<div class="mini"><button data-sync="' + i + '">Startpunt hier</button><button data-reset="' + i + '">Andere video</button></div>' +
+      '<p class="muted">YouTube-video: speelt niet langzamer dan ¼ en stapt per beeld minder precies dan een eigen video.</p>';
   } else {
     h += '<div class="frame"><div class="vw"><video playsinline webkit-playsinline muted preload="auto" src="' + s.url + '"></video><canvas aria-label="Tekenlaag ' + NAMES[i] + '"></canvas></div></div>' +
       '<div class="scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Positie in ' + NAMES[i] + '" data-scrub="' + i + '"><span data-time="' + i + '">0:00.00</span></div>' +
@@ -142,7 +208,7 @@ function renderSlot(i){
   }
   el.innerHTML = h;
   document.body.classList.toggle('loaded', slots.some(function(x){ return x.url; }));
-  if (s.url) wire(i);
+  if (s.yt) wireYt(i); else if (s.url) wire(i);
 }
 function wire(i){
   var v = vid(i), s = slots[i];
@@ -157,6 +223,9 @@ function wire(i){
     URL.revokeObjectURL(s.url); s.url = null;
   });
   if (window.ResizeObserver) new ResizeObserver(function(){ fit(i); }).observe(v);
+  wireCanvas(i);
+}
+function wireCanvas(i){
   var c = $('canvas', slotEl(i));
   c.addEventListener('pointerdown', function(ev){ down(i, ev); });
   c.addEventListener('pointermove', function(ev){ move(i, ev); });
@@ -184,7 +253,7 @@ function step(d){ pauseAll(); active().forEach(function(i){ var v = vid(i); v.cu
 /* ---------- tekenen: vormen in verhouding tot de video, zodat ze meeschalen ---------- */
 var draft = null;
 function fit(i){
-  var v = vid(i), c = $('canvas', slotEl(i)); if (!v || !c) return;
+  var v = $('.vw', slotEl(i)), c = $('canvas', slotEl(i)); if (!v || !c) return;
   var dpr = window.devicePixelRatio || 1, w = Math.round(v.clientWidth * dpr), h = Math.round(v.clientHeight * dpr);
   if (w && h && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
   draw(i);
@@ -227,7 +296,8 @@ document.addEventListener('click', function(ev){
   else if (b.hasAttribute('data-rate')) { rate = +b.getAttribute('data-rate'); press('[data-rate]', 'data-rate', rate); [0, 1].forEach(function(i){ var v = vid(i); if (v) v.playbackRate = rate; }); }
   else if (b.hasAttribute('data-tool')) { var t = b.getAttribute('data-tool'); tool = tool === t ? null : t; press('[data-tool]', 'data-tool', tool); document.body.classList.toggle('drawing', !!tool); if (tool) pauseAll(); }
   else if (b.hasAttribute('data-color')) { color = b.getAttribute('data-color'); press('[data-color]', 'data-color', color); }
-  else if (b.hasAttribute('data-sync')) { var i = +b.getAttribute('data-sync'); slots[i].sync = vid(i).currentTime; b.textContent = 'Startpunt: ' + fmt(slots[i].sync); }
+  else if (b.hasAttribute('data-reset')) { var ri = +b.getAttribute('data-reset'); pauseAll(); try { if (slots[ri].player) slots[ri].player.destroy(); } catch (e) {} slots[ri] = { url:null, sync:0, shapes:[] }; renderSlot(ri); }
+  else if (b.hasAttribute('data-sync')) { var i = +b.getAttribute('data-sync'); if (!vid(i)) return; slots[i].sync = vid(i).currentTime; b.textContent = 'Startpunt: ' + fmt(slots[i].sync); }
   else {
     var a = b.getAttribute('data-act');
     if (a === 'play') { if (playing()) pauseAll(); else playAll(); }
@@ -240,7 +310,7 @@ document.addEventListener('click', function(ev){
 });
 document.addEventListener('input', function(ev){
   var t = ev.target;
-  if (t.hasAttribute('data-scrub')) { var i = +t.getAttribute('data-scrub'), v = vid(i); pauseAll(); if (v && v.duration) v.currentTime = +t.value * v.duration; }
+  if (t.hasAttribute('data-scrub')) { var i = +t.getAttribute('data-scrub'), v = vid(i), want = +t.value; pauseAll(); if (v && v.duration) v.currentTime = want * v.duration; }
 });
 document.addEventListener('change', function(ev){
   var t = ev.target; if (!t.hasAttribute || !t.hasAttribute('data-file')) return;
@@ -248,6 +318,15 @@ document.addEventListener('change', function(ev){
   pauseAll();
   if (slots[i].url) URL.revokeObjectURL(slots[i].url);
   slots[i] = { url:URL.createObjectURL(f), sync:0, shapes:[] };
+  renderSlot(i);
+});
+document.addEventListener('submit', function(ev){
+  var f = ev.target; if (!f.hasAttribute('data-ytform')) return;
+  ev.preventDefault();
+  var i = +f.getAttribute('data-ytform'), y = ytId($('input', f).value);
+  if (!y) { ytFail(i, 'Dit is geen YouTube-link. Plak een link die begint met youtu.be of youtube.com.'); return; }
+  pauseAll();
+  slots[i] = { url:'yt', yt:y, ready:false, sync:0, shapes:[] };
   renderSlot(i);
 });
 window.addEventListener('resize', function(){ [0, 1].forEach(fit); });
