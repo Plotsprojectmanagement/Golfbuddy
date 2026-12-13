@@ -2,197 +2,213 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0a5d3a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1E6B43" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Golfregels" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>Golfregels Caddie</title>
+  <title>Golfregels · Golfscore</title>
+  <meta name="description" content="Golfregels: beschrijf je situatie met je stem of een foto en krijg alle opties met het letterlijke citaat uit het regelboek." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --green-dark: #0a5d3a;
-      --green: #1a7a4f;
-      --green-light: #e8f5ee;
-      --bg: #f5f7f5;
-      --text: #1a2a23;
-      --muted: #6b7a72;
-      --border: #d8e0db;
-      --user-bg: #d8ebe0;
-      --bot-bg: #ffffff;
-      --warn: #c75c00;
-      --rec: #d63a3a;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0; height: 100%;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg); color: var(--text);
-      font-size: 17px; line-height: 1.45;
-      overscroll-behavior-y: contain;
-    }
-    body { display: flex; flex-direction: column; height: 100dvh; height: 100vh; }
-    header {
-      background: var(--green-dark); color: white;
-      padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top));
-      display: flex; align-items: center; justify-content: space-between;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1); z-index: 10; gap: 8px;
-    }
-    /* hoofdmenu, gelijk aan /score en /swing */
-    .tabs { display: flex; gap: 5px; padding: 8px 10px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--border); flex: none; }
-    .tabs::-webkit-scrollbar { display: none; }
-    .tabs a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 8px 11px; border-radius: 999px; border: 1px solid var(--border); background: white; color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; }
-    .tabs a[aria-current="page"] { background: var(--green-dark); border-color: var(--green-dark); color: white; }
-    header h1 { margin: 0; font-size: 17px; font-weight: 600; }
-    header .sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
-    .header-actions { display: flex; gap: 6px; align-items: center; }
-    .header-btn {
-      background: rgba(255,255,255,0.15); border: 0; color: white;
-      padding: 8px 12px; border-radius: 8px; font-size: 14px;
-      cursor: pointer; min-height: 38px;
-    }
-    .header-btn:active { background: rgba(255,255,255,0.3); }
-    .header-btn.active { background: rgba(255,255,255,0.85); color: var(--green-dark); }
-    #chat {
-      flex: 1; overflow-y: auto; padding: 12px;
-      display: flex; flex-direction: column; gap: 10px;
-      -webkit-overflow-scrolling: touch;
-    }
-    .msg {
-      max-width: 85%; padding: 10px 14px; border-radius: 16px;
-      white-space: pre-wrap; word-wrap: break-word;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.05); position: relative;
-    }
-    .msg.user { align-self: flex-end; background: var(--user-bg); border-bottom-right-radius: 4px; }
-    .msg.bot {
-      align-self: flex-start; background: var(--bot-bg);
-      border-bottom-left-radius: 4px; border: 1px solid var(--border);
-      padding-bottom: 28px;
-    }
-    .msg.bot strong { color: var(--green-dark); }
-    .msg.bot ul, .msg.bot ol { margin: 6px 0; padding-left: 20px; }
-    .msg.bot li { margin: 3px 0; }
-    .msg.bot code {
-      background: var(--green-light); padding: 1px 5px;
-      border-radius: 4px; font-size: 0.92em;
-    }
-    .msg img.attached-photo {
-      display: block; max-width: 100%; height: auto;
-      border-radius: 10px; margin-bottom: 6px;
-      max-height: 240px; object-fit: cover;
-    }
-    .speak-btn {
-      position: absolute; bottom: 4px; right: 6px;
-      background: transparent; border: 0; color: var(--muted);
-      font-size: 16px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
-    }
-    .speak-btn:active { background: var(--green-light); }
-    .speak-btn.speaking { color: var(--green-dark); }
-    .msg.system {
-      align-self: center; max-width: 92%;
-      background: #fff3e6; color: var(--warn);
-      font-size: 13px; padding: 8px 12px;
-      border-radius: 10px; border: 1px solid #f0c89a;
-    }
-    .typing {
-      align-self: flex-start; background: var(--bot-bg);
-      border: 1px solid var(--border); padding: 12px 16px;
-      border-radius: 16px; border-bottom-left-radius: 4px;
-      display: flex; gap: 5px;
-    }
-    .typing span {
-      width: 7px; height: 7px; background: var(--muted);
-      border-radius: 50%; animation: dot 1.2s infinite ease-in-out;
-    }
-    .typing span:nth-child(2) { animation-delay: 0.15s; }
-    .typing span:nth-child(3) { animation-delay: 0.3s; }
-    @keyframes dot {
-      0%, 80%, 100% { opacity: 0.3; transform: scale(0.85); }
-      40% { opacity: 1; transform: scale(1); }
-    }
-    #photo-preview {
-      display: none;
-      background: var(--green-light);
-      border-top: 1px solid var(--border);
-      padding: 8px 10px;
-      align-items: center; gap: 10px;
-    }
-    #photo-preview.visible { display: flex; }
-    #photo-preview img {
-      width: 56px; height: 56px; object-fit: cover;
-      border-radius: 8px; border: 1px solid var(--border);
-    }
-    #photo-preview .label { flex: 1; font-size: 14px; color: var(--green-dark); }
-    #photo-preview .remove-btn {
-      background: transparent; border: 0; color: var(--muted);
-      font-size: 22px; padding: 4px 10px; cursor: pointer;
-    }
-    #input-bar {
-      padding: 8px 10px;
-      padding-bottom: max(8px, env(safe-area-inset-bottom));
-      background: white; border-top: 1px solid var(--border);
-      display: flex; gap: 6px; align-items: flex-end;
-    }
-    #input {
-      flex: 1; border: 1px solid var(--border); border-radius: 20px;
-      padding: 10px 14px; font-size: 16px; font-family: inherit;
-      resize: none; min-height: 40px; max-height: 120px;
-      outline: none; line-height: 1.4;
-    }
-    #input:focus { border-color: var(--green); }
-    .icon-btn {
-      background: var(--green-dark); color: white; border: 0;
-      border-radius: 50%; width: 44px; height: 44px;
-      font-size: 20px; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-    }
-    .icon-btn:disabled { opacity: 0.4; }
-    .icon-btn:active:not(:disabled) { transform: scale(0.95); }
-    #mic, #camera {
-      background: white; color: var(--green-dark);
-      border: 2px solid var(--green-dark);
-    }
-    #mic.recording {
-      background: var(--rec); color: white;
-      border-color: var(--rec); animation: pulse 1.2s infinite;
-    }
-    #mic.unsupported { display: none; }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(214, 58, 58, 0.5); }
-      70% { box-shadow: 0 0 0 12px rgba(214, 58, 58, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(214, 58, 58, 0); }
-    }
-    .quick-buttons {
-      display: flex; gap: 6px; padding: 0 12px 8px; flex-wrap: wrap;
-      background: white; border-top: 1px solid var(--border);
-    }
-    .quick-btn {
-      background: var(--green-light); color: var(--green-dark);
-      border: 1px solid #b5d8c4; padding: 6px 10px;
-      border-radius: 14px; font-size: 13px; cursor: pointer;
-      font-family: inherit;
-    }
-    .quick-btn:active { background: #c8e3d3; }
-    .empty-state { text-align: center; color: var(--muted); padding: 40px 24px; }
-    .empty-state h2 { color: var(--green-dark); font-size: 19px; margin: 0 0 10px; }
-    .empty-state p { margin: 6px 0; font-size: 14px; }
-    .empty-state .hint { margin-top: 18px; font-size: 13px; color: var(--muted); }
-    #file-input { display: none; }
+/* Layout-idee: gebouwd als het rondescherm van /score. Het gesprek krijgt de hoogte en scrolt binnen het scherm;
+   de microfoon is de grootste knop en staat met de camera en de typregel vast onderaan, binnen duimbereik. */
+:root{
+  --bg:#F2F4EF; --surface:#FFFFFF; --ink:#14231B; --muted:#56655C; --line:#D3DAD0;
+  --accent:#1E6B43; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF;
+  --under:#B3261E; --over:#1F4E8C; --alert:#B3261E;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1512; --surface:#17211C; --ink:#EAF0EA; --muted:#9DABA2; --line:#2C3B33;
+    --accent:#5FC48A; --accent-ink:#08130D; --accent-soft:#1D3528;
+    --under:#FF8F80; --over:#8FBAF3; --alert:#FF8F80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1512; --surface:#17211C; --ink:#EAF0EA; --muted:#9DABA2; --line:#2C3B33;
+  --accent:#5FC48A; --accent-ink:#08130D; --accent-soft:#1D3528;
+  --under:#FF8F80; --over:#8FBAF3; --alert:#FF8F80;
+  color-scheme:dark;
+}
+/* basis, kop, menu en bouwstenen: overgenomen uit score.html */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;max-width:520px;margin:0 auto;padding:12px 16px 4px}
+.tabs{display:flex;gap:6px;max-width:520px;margin:0 auto;padding:6px 12px 12px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;display:flex;align-items:center;min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
+.tabs a[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.brand{font-family:var(--display);font-weight:700;font-size:22px;letter-spacing:.02em;text-transform:uppercase;color:var(--accent)}
+.chip{font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-left:auto;white-space:nowrap}
+h2{font-family:var(--display);font-weight:600;font-size:20px;letter-spacing:.03em;text-transform:uppercase;margin:0;text-wrap:balance}
+.sec{display:flex;flex-direction:column;gap:10px}
+.muted{color:var(--muted);font-size:15px;margin:0}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 16px;font-weight:600;min-height:48px}
+.link,.speak-btn{border:0;background:none;color:var(--accent);font-weight:600;padding:10px 0;min-height:44px}
+.bar{display:flex;align-items:center;gap:8px}
+.cmd{display:flex;gap:8px}
+
+/* app-schil: kop, menu en actieregel staan vast, het gesprek scrolt, de invoer staat onderaan in de gewone stroom */
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+.top,.tabs,.bar,.dock{flex:none;width:100%}
+.top{padding-top:max(12px,env(safe-area-inset-top))}
+.top .brand{flex:none}
+.top .chip{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* alleen voor schermlezers */
+.vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* actieregel onder het menu, zoals "‹ Overzicht … Scorekaart ›" op het rondescherm */
+.bar{max-width:520px;margin:0 auto;padding:0 16px;justify-content:space-between}
+/* aan of uit met een vinkje, zoals .check bij Stembediening op /score; hier een knop, omdat het script aria-pressed zet */
+.check{display:flex;align-items:center;gap:10px;border:0;background:none;padding:10px 0;min-height:44px;font-size:16px}
+.check i{flex:none;display:grid;place-items:center;width:22px;height:22px;border:1.5px solid var(--muted);border-radius:4px;background:var(--surface);color:transparent}
+.check svg{width:16px;height:16px}
+.check[aria-pressed="true"] i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* gesprek: één kolom zoals .wrap, scrolt binnen het scherm */
+#chat{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges;display:flex;flex-direction:column;gap:10px;padding:16px;-webkit-mask-image:linear-gradient(transparent,#000 12px);mask-image:linear-gradient(transparent,#000 12px)}
+#chat>*{flex:none;width:100%;max-width:488px;align-self:center}
+
+/* lege staat: kop, uitleg en vier tegels in de vorm van de toetsen Streep en Wis (.pad) van het rondescherm */
+.pad{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pad button{min-height:58px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:16px;padding:6px 8px}
+.sec .muted{text-wrap:pretty}
+.nomic{display:none}
+body:has(#mic.unsupported) .nomic{display:block}
+
+/* de vraag van de golfer: als .heard .said op het rondescherm, de foto erboven als het sfeerbeeld (.art) */
+.msg{overflow-wrap:anywhere}
+.msg.user{text-align:center;color:var(--muted);font-style:italic;font-size:16px;text-wrap:balance}
+.msg.user:not(:first-child){margin-top:6px}
+.msg.user>div{white-space:pre-wrap}
+.msg.user>div::before{content:"“"}
+.msg.user>div::after{content:"”"}
+.msg img.attached-photo{display:block;max-width:100%;max-height:220px;margin:0 auto 8px;border-radius:12px}
+/* meldingen: als .heard .bad; "Foto wordt voorbereid…" is geen fout en blijft rustig */
+.msg.system{text-align:center;color:var(--alert);font-weight:600;font-size:16px;text-wrap:balance}
+.msg.system.busy{color:var(--muted);font-weight:400}
+
+/* antwoord van de caddie: een .card. Opties zijn rijen met een rondje (.ord uit de banenlijst), een citaat krijgt een lijn
+   en het regelnummer, en de beste optie is de gemarkeerde rij (zoals tr.sub op de scorekaart) */
+.msg.bot,.typing{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.msg.bot{display:flex;flex-direction:column;padding-bottom:4px}
+.msg.bot>div{display:flex;flex-direction:column;gap:10px}
+.msg.bot p{margin:0}
+.msg code{font:inherit;background:var(--accent-soft);border-radius:4px;padding:0 4px}
+.opts{list-style:none;margin:0 -14px;padding:0}
+.opts>li{display:flex;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.opts>li>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;border-radius:50%;background:var(--accent)}
+.opts ul,.best ul{margin:0;padding-left:20px;list-style:disc}
+.opts ol,.best ol{margin:0;padding-left:24px;list-style:decimal}
+/* tekst na de opties is weer een eigen rij over de volle breedte */
+.msg.bot .opts+p{margin:-10px -14px 0;padding:12px 14px 0;border-top:1px solid var(--line)}
+.ord{flex:none;width:30px;height:30px;margin-top:-3px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:18px}
+.ord svg{width:16px;height:16px}
+.msg.bot blockquote{margin:0;padding:2px 0 2px 12px;border-left:3px solid var(--accent)}
+.msg.bot blockquote p{font-size:16px}
+.msg.bot cite{display:block;margin-top:4px;font-style:normal;font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:.03em;color:var(--accent)}
+.best{display:flex;gap:12px;margin:0 -14px;padding:12px 14px;background:var(--accent-soft)}
+.opts+.best{margin-top:-10px}
+.best>div{flex:1;min-width:0}
+.best .ord{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.best b{display:block}
+.best p::first-letter{text-transform:uppercase}
+.best code{background:var(--surface)}
+.msg.bot .best p~*{margin-top:8px}
+.speak-btn{align-self:flex-start;display:flex;align-items:center;gap:8px}
+.speak-btn svg{flex:none;width:22px;height:22px}
+/* wachten op het antwoord: dezelfde kaart, met drie stippen */
+.typing{display:flex;align-items:center;gap:5px}
+.typing i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--muted);animation:dot 1.2s ease-in-out infinite}
+.typing .muted+i{margin-left:4px}
+.typing i:nth-of-type(2){animation-delay:.15s}
+.typing i:nth-of-type(3){animation-delay:.3s}
+@keyframes dot{0%,80%,100%{opacity:.3}40%{opacity:1}}
+
+/* invoer onderaan: de .dock van /swing, maar in de gewone stroom; daarin de microfoon en de typregel van het rondescherm */
+.dock{background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+/* vangnet voor een heel laag scherm (toetsenbord open én een foto erbij): de invoer krimpt en scrolt dan zelf,
+   zodat het typveld bereikbaar blijft in plaats van onder de rand te verdwijnen */
+.dock{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.dock-in{max-width:488px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+#photo-preview{display:none;align-items:center;gap:12px}
+#photo-preview.visible{display:flex}
+#photo-preview img{flex:none;width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+#photo-preview span{flex:1;min-width:0;font-weight:600}
+.talk{display:flex;align-items:center;gap:8px}
+.mic{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:12px;min-height:68px;border-radius:34px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:19px;line-height:1.2;padding:10px 20px}
+.mic svg,.cam svg{flex:none;width:28px;height:28px}
+.mic span{text-align:left}
+.mic span span{white-space:nowrap}
+.mic.recording{background:var(--alert);color:var(--accent-ink);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--alert) 22%,transparent)}}
+@media (prefers-reduced-motion: reduce){.mic.recording,.typing i{animation:none}}
+.mic.unsupported{display:none}
+/* camera: rond naast de microfoon; zonder microfoon (bijvoorbeeld Firefox) wordt het de brede knop met tekst */
+.cam{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;width:68px;height:68px;border-radius:34px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:19px}
+.cam span{display:none}
+.mic.unsupported+.cam{flex:1;width:auto}
+.mic.unsupported+.cam span{display:inline}
+#photo-preview.visible~.talk .cam{background:var(--accent-soft);border-color:var(--accent)}
+/* typregel (.cmd): het veld groeit mee; de rand is een schaduw, zodat de hoogte uit het script (scrollHeight) precies klopt */
+.cmd{align-items:flex-end}
+.cmd textarea{flex:1;min-width:0;display:block;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--bg);border-radius:10px;padding:12px;min-height:48px;max-height:120px;resize:none}
+.cmd textarea::placeholder{color:var(--muted);opacity:1}
+.cmd .btn{flex:none;background:var(--bg);padding-top:11px;padding-bottom:11px}
+/* Stuur kleurt mee zodra er iets te versturen is: tekst in het veld of een foto */
+.cmd textarea:not(:placeholder-shown)+.btn,#photo-preview.visible~.cmd .btn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* smal scherm (320 px): het label op de microfoon blijft op één regel, en de actieregel past ook bij sterk inzoomen */
+@media (max-width:359px){
+  .mic{gap:8px;padding:10px 12px;font-size:17px}
+  .mic svg{width:24px;height:24px}
+  .check{gap:8px}
+}
+/* laag scherm (kleine telefoon): de kleine microfoon van het startscherm (.mic.sm), dan houdt het gesprek meer hoogte */
+@media (max-height:640px){
+  .dock{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .mic{min-height:54px;font-size:17px;padding-top:6px;padding-bottom:6px}
+  .cam{width:54px;height:54px}
+}
+/* heel laag scherm (toetsenbord open, sterk ingezoomd): nog iets kleiner, en het typveld groeit minder hoog */
+@media (max-height:500px){
+  .mic{min-height:48px}
+  .cam{width:48px;height:48px}
+  .cmd textarea{max-height:72px}
+}
+/* laag scherm dat breder is dan hoog (liggende telefoon, klein venster): de invoer op één rij, zodat het gesprek
+   genoeg hoogte houdt. Vanaf 392 px breed past de tekst "Of typ je vraag" daarbij op één regel in het typveld. */
+@media (max-height:500px) and (min-width:392px) and (min-aspect-ratio:1/1){
+  .dock-in{flex-direction:row;flex-wrap:wrap;align-items:flex-end}
+  #photo-preview{flex-basis:100%}
+  #photo-preview img{width:40px;height:40px}
+  .talk{flex:none}
+  .cmd{flex:1;min-width:0}
+  .mic,.cam,.mic.unsupported+.cam{flex:none;width:56px;min-height:48px;height:48px;padding:0}
+  .mic span,.mic.unsupported+.cam span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media (max-height:500px) and (min-width:600px){
+  .pad{grid-template-columns:repeat(4,auto)}
+  .pad button{font-size:15px;padding:6px}
+}
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>⛳ Golfregels Caddie</h1>
-      <div class="sub">Golfregels 2023 · letterlijk uit het regelboek</div>
-    </div>
-    <div class="header-actions">
-      <button class="header-btn" id="auto-speak" title="Antwoord automatisch voorlezen" aria-pressed="false">🔊</button>
-      <button class="header-btn" id="reset" title="Nieuw gesprek">Nieuw</button>
-    </div>
-  </header>
+  <header class="top"><span class="brand">Golfscore</span><span class="chip">Regelboek 2023</span></header>
   <!-- hoofdmenu: een nieuw onderdeel is één extra regel hier (en dezelfde regel in score.html en swing.html) -->
   <nav class="tabs" aria-label="Onderdelen">
     <a href="/score" data-tab="round">Ronde</a>
@@ -200,36 +216,41 @@
     <a href="/score#stats" data-tab="stats">Statistieken</a>
     <a href="/swing" data-tab="swing">Swing</a>
   </nav>
+  <div class="bar">
+    <button class="link" id="reset">Nieuw gesprek</button>
+    <button class="check" id="auto-speak" title="Antwoord automatisch voorlezen" aria-pressed="false"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></i>Altijd voorlezen</button>
+  </div>
 
-  <div id="chat">
-    <div class="empty-state" id="empty">
+  <h1 class="vh">Golfregels</h1>
+  <div id="sr-status" class="vh" aria-live="polite"></div>
+  <main id="chat">
+    <section class="sec" id="empty">
       <h2>Beschrijf je situatie</h2>
-      <p>Of maak een foto met 📷, en spreek je vraag in met 🎤.</p>
-      <p class="hint">Je krijgt alle opties met het letterlijke citaat uit het regelboek, en de gunstigste keuze.</p>
+      <p class="muted">Met je stem, een foto of allebei. Je krijgt alle opties met het letterlijke citaat uit het regelboek, en de beste optie.</p>
+      <p class="muted nomic">De microfoonknop werkt in Chrome en Safari. In andere browsers: tik in het tekstveld en gebruik de microfoon op je toetsenbord.</p>
+      <div class="pad" id="quick">
+        <button class="quick-btn" data-q="Mijn bal ligt in een rode hindernis. Welke opties heb ik?">Rode hindernis</button>
+        <button class="quick-btn" data-q="Mijn bal is verloren / out of bounds, wat zijn mijn opties?">Verloren / OB</button>
+        <button class="quick-btn" data-q="Ik wil mijn bal onspeelbaar verklaren. Wat zijn de opties?">Onspeelbaar</button>
+        <button class="quick-btn" data-q="Mijn bal ligt vlak bij een sprinklerkop / pad. Krijg ik vrije drop?">Obstakel / pad</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="dock" id="input-bar"><div class="dock-in">
+    <div id="photo-preview">
+      <img id="photo-thumb" alt="" />
+      <span>Foto bijgevoegd</span>
+      <button class="link" id="photo-remove" aria-label="Verwijder foto">Verwijder</button>
     </div>
-  </div>
+    <div class="talk">
+      <button class="mic" id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Spreek je vraag in</span></button>
+      <button class="cam" id="camera" aria-label="Maak een foto" title="Maak een foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a1 1 0 0 1 1-1h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Maak een foto</span></button>
+    </div>
+    <div class="cmd"><textarea id="input" rows="1" placeholder="Of typ je vraag" aria-label="Je vraag typen of dicteren" autocomplete="off" enterkeyhint="send"></textarea><button class="btn" id="send">Stuur</button></div>
+  </div></div>
 
-  <div class="quick-buttons" id="quick">
-    <button class="quick-btn" data-q="Mijn bal ligt in een rode hindernis. Welke opties heb ik?">Rode hindernis</button>
-    <button class="quick-btn" data-q="Mijn bal is verloren / out of bounds, wat zijn mijn opties?">Verloren / OB</button>
-    <button class="quick-btn" data-q="Ik wil mijn bal onspeelbaar verklaren. Wat zijn de opties?">Onspeelbaar</button>
-    <button class="quick-btn" data-q="Mijn bal ligt vlak bij een sprinklerkop / pad. Krijg ik vrije drop?">Obstakel / pad</button>
-  </div>
-
-  <div id="photo-preview">
-    <img id="photo-thumb" alt="" />
-    <span class="label">Foto bijgevoegd</span>
-    <button class="remove-btn" id="photo-remove" aria-label="Verwijder foto">✕</button>
-  </div>
-
-  <div id="input-bar">
-    <button id="camera" class="icon-btn" aria-label="Camera" title="Maak een foto">📷</button>
-    <button id="mic" class="icon-btn" aria-label="Microfoon" title="Spreek je vraag in">🎤</button>
-    <textarea id="input" rows="1" placeholder="Beschrijf je situatie..." autocomplete="off"></textarea>
-    <button id="send" class="icon-btn" aria-label="Verstuur">▲</button>
-  </div>
-
-  <input type="file" id="file-input" accept="image/*" capture="environment" />
+  <input type="file" id="file-input" accept="image/*" capture="environment" hidden />
 
   <script>
     const APP_TOKEN = 'RqQiu-98seUjPaZYq_NcQSyU3i1zNjqA';
@@ -356,12 +377,17 @@
       mic.classList.add('unsupported');
     }
 
+    // Tekst op de microfoonknop, met de woorden van /score; het pictogram blijft staan
+    const micText = mic.querySelector('span');
+    const MIC_IDLE = micText.innerHTML;
+    const MIC_ON = 'Luistert. <span>Tik om te stoppen</span>';
+
     function startRecording() {
       if (!recognition || isRecording) return;
       baseTranscript = input.value ? input.value.trim() + ' ' : '';
       isRecording = true;
       mic.classList.add('recording');
-      mic.textContent = '⏹';
+      micText.innerHTML = MIC_ON; mic.setAttribute('aria-pressed', 'true');
       if (navigator.vibrate) navigator.vibrate(30);
       try { recognition.start(); } catch (e) { /* already started */ }
     }
@@ -369,7 +395,7 @@
     function stopRecording() {
       isRecording = false;
       mic.classList.remove('recording');
-      mic.textContent = '🎤';
+      micText.innerHTML = MIC_IDLE; mic.setAttribute('aria-pressed', 'false');
       if (recognition) { try { recognition.stop(); } catch (e) {} }
     }
 
@@ -378,6 +404,12 @@
     });
 
     // ========== Text-to-Speech ==========
+    // Pictogrammen in de lijnstijl van de app (zoals de microfoon), met een tekstlabel in plaats van een emoji
+    const icon = (shape, width) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (width || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shape + '</svg>';
+    const SPEAK_HTML = icon('<path d="M4 9.5v5h3l5 4v-13l-5 4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>') + 'Lees voor';
+    const STOP_HTML = icon('<rect x="6" y="6" width="12" height="12" rx="2"/>') + 'Stop voorlezen';
+    const CHECK_HTML = icon('<path d="M5 12.5l4.5 4.5L19 7"/>', 3);
+
     function speakText(text, btn) {
       if (!('speechSynthesis' in window)) return;
       speechSynthesis.cancel();
@@ -390,8 +422,8 @@
       const u = new SpeechSynthesisUtterance(clean);
       u.lang = 'nl-NL'; u.rate = 1.05; u.pitch = 1.0;
       if (btn) {
-        btn.classList.add('speaking'); btn.textContent = '⏹';
-        u.onend = u.onerror = () => { btn.classList.remove('speaking'); btn.textContent = '🔊'; };
+        btn.classList.add('speaking'); btn.innerHTML = STOP_HTML;
+        u.onend = u.onerror = () => { btn.classList.remove('speaking'); btn.innerHTML = SPEAK_HTML; };
       }
       speechSynthesis.speak(u);
     }
@@ -399,7 +431,7 @@
     function stopSpeaking() {
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       document.querySelectorAll('.speak-btn.speaking').forEach(b => {
-        b.classList.remove('speaking'); b.textContent = '🔊';
+        b.classList.remove('speaking'); b.innerHTML = SPEAK_HTML;
       });
     }
 
@@ -457,6 +489,7 @@
       sessionStorage.removeItem(STORAGE_KEY);
       chat.innerHTML = '';
       chat.appendChild(empty);
+      document.getElementById('sr-status').textContent = '';
     });
 
     function saveHistory() {
@@ -507,7 +540,7 @@
         textWrap.innerHTML = simpleMarkdown(text);
         div.appendChild(textWrap);
         const speakBtn = document.createElement('button');
-        speakBtn.className = 'speak-btn'; speakBtn.textContent = '🔊';
+        speakBtn.className = 'speak-btn'; speakBtn.innerHTML = SPEAK_HTML;
         speakBtn.title = 'Voorlezen';
         speakBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -527,47 +560,134 @@
       return div;
     }
 
+    // Maakt van het antwoord nette HTML: alinea's, één doorlopende lijst met de echte nummers, elk citaat
+    // („…” — *Regel 17.1d*) als blockquote met het regelnummer, en "Beste optie:" als gemarkeerd slotblok.
+    // De tekst van de server wordt eerst ge-escaped; daarna komen er alleen vaste tags omheen.
     function simpleMarkdown(text) {
-      let s = text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-      s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
-      const lines = s.split('\n');
-      const out = [];
-      let inOl = false, inUl = false;
-      for (const line of lines) {
-        const olM = line.match(/^\s*(\d+)\.\s+(.+)/);
-        const ulM = line.match(/^\s*[-•]\s+(.+)/);
-        if (olM) {
-          if (!inOl) { if (inUl) { out.push('</ul>'); inUl = false; } out.push('<ol>'); inOl = true; }
-          out.push('<li>' + olM[2] + '</li>');
-        } else if (ulM) {
-          if (!inUl) { if (inOl) { out.push('</ol>'); inOl = false; } out.push('<ul>'); inUl = true; }
-          out.push('<li>' + ulM[1] + '</li>');
-        } else {
-          if (inOl) { out.push('</ol>'); inOl = false; }
-          if (inUl) { out.push('</ul>'); inUl = false; }
-          out.push(line);
+      const esc = text.replace(/[\u0001\u0002]/g, '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+      // Opmaak binnen een regel. Elk afgewerkt stuk (code, vet, cursief) wordt even vervangen door een merkteken,
+      // zodat een volgende stap er niet meer in kan knippen: tags kunnen daardoor nooit door elkaar heen lopen.
+      const inline = s => {
+        const done = [];
+        const keep = h => '\u0001' + (done.push(h) - 1) + '\u0002';
+        const em = t => t.replace(/(^|[^*])\*([^*\n]+)\*/g, (m, a, b) => a + keep('<em>' + b + '</em>'));
+        let t = s.replace(/`([^`]+)`/g, (m, c) => keep('<code>' + c + '</code>'))
+          .replace(/\*\*\*([^*\n]+)\*\*\*/g, (m, c) => keep('<strong><em>' + c + '</em></strong>'))
+          .replace(/\*\*(.+?)\*\*/g, (m, c) => keep('<strong>' + em(c) + '</strong>'));
+        t = em(t);
+        for (let i = 0; i < 8 && t.indexOf('\u0001') >= 0; i++) t = t.replace(/\u0001(\d+)\u0002/g, (m, n) => done[n]);
+        return t;
+      };
+      const quote = (q, rule) => '<blockquote><p>„' + inline(q.trim()) + '”</p>' + (rule ? '<cite>' + rule.trim() + '</cite>' : '') + '</blockquote>';
+      // één regel tekst wordt een rij blokken: gewone tekst als <p>, elk citaat als <blockquote>
+      // Een citaat loopt van „ tot de ” vóór het regelnummer. Een woord tussen aanhalingstekens ín het citaat
+      // (“…” uit het regelboek, of „…”) hoort erbij; een los „woord” in de gewone tekst ervoor niet.
+      const blocks = s => {
+        const alone = s.match(/^„((?:[^„]|„[^„”]*”){1,2000}|[^„]{2001,})”$/);
+        if (alone) return quote(alone[1]);
+        const out = [], cite = /„((?:[^„]|„[^„”]*”){1,2000}?|[^„]{2001,}?)”\s*[—–-]\s*\*(Regel[^*]*)\*/g;
+        // leestekens die na een citaat achterblijven ("… — *Regel 1*. En verder") horen niet aan het begin van de tekst erna
+        const p = (t, after) => { t = (after ? t.replace(/^[\s.,;:]+/, '') : t).trim(); if (t) out.push('<p>' + inline(t) + '</p>'); };
+        let last = 0, m;
+        while ((m = cite.exec(s))) { p(s.slice(last, m.index), last > 0); out.push(quote(m[1], m[2])); last = cite.lastIndex; }
+        p(s.slice(last), last > 0);
+        return out.join('');
+      };
+      const html = [];
+      let para = [], list = null, gap = false;
+      const endPara = () => { if (para.length) html.push('<p>' + para.join('<br>') + '</p>'); para = []; };
+      const endList = () => {
+        if (list && list.tag === 'best') html.push('<div class="best"><span class="ord" aria-hidden="true">' + CHECK_HTML + '</span><div><b>Beste optie</b>' + list.items[0].html + '</div></div>');
+        else if (list) html.push('<' + list.tag + ' class="opts" role="list">' + list.items.map(it =>
+          '<li' + (it.n ? ' value="' + it.n + '"><span class="ord">' + it.n + '</span>' : '>') + '<div>' + it.html + '</div></li>').join('') + '</' + list.tag + '>');
+        list = null;
+      };
+      const lines = esc.split('\n');
+      // Gaat de lijst na regel i nog verder, of volgt er direct een citaat? Dan hoort een losse regel onder een punt
+      // bij dat punt. Zo niet, dan is het een slotzin en eindigt de lijst daar.
+      let quoteAt = -1;
+      const goesOn = (i, tag) => {
+        const next = tag === 'ol' ? /^\s*\d{1,2}[.)]\s+\S/ : /^\s*[-•*]\s+\S/;
+        if (lines[i].includes('„') || i < quoteAt) return true;   // de uitleg bevat zelf het citaat, of het citaat verderop is al gevonden
+        let first = true, para = true;
+        for (let j = i + 1; j < lines.length; j++) {
+          if (!lines[j].trim()) { para = false; continue; }
+          if (first && /^\s*(?:[-•*]\s+)?„/.test(lines[j])) return true;
+          if (para && lines[j].includes('„')) { quoteAt = j; return true; }   // het citaat volgt verderop in hetzelfde blok
+          if (next.test(lines[j])) return true;
+          first = false;
         }
+        return false;
+      };
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i], line = raw.trim(), indent = raw.length - raw.trimStart().length;
+        if (!line) { endPara(); gap = true; continue; }
+        const ol = line.match(/^(\d{1,2})[.)]\s+(.+)/);
+        const ul = line.match(/^[-•*]\s+(.+)/);
+        const best = line.match(/^(\*\*)?Beste optie(\*\*)?:(\*\*)?\s*(.*)/i);
+        const item = list && list.items[list.items.length - 1];
+        const deeper = item && indent > item.indent + 1;
+        if (deeper && ul) {
+          // ingesprongen streepje: hoort bij het punt erboven; een citaat blijft een citaat
+          const li = '<li>' + inline(ul[1]) + '</li></ul>';
+          if (ul[1].includes('„')) item.html += blocks(ul[1]);
+          else item.html = item.html.endsWith('</ul>') ? item.html.slice(0, -5) + li : item.html + '<ul>' + li;
+        } else if (deeper && ol && (item.html.endsWith('</ol>') || +ol[1] !== +item.n + 1)) {
+          // ingesprongen nummers: stappen binnen het punt erboven, met hun eigen nummers
+          const li = '<li value="' + ol[1] + '">' + inline(ol[2]) + '</li></ol>';
+          if (ol[2].includes('„')) item.html += blocks(ol[2]);
+          else item.html = item.html.endsWith('</ol>') ? item.html.slice(0, -5) + li : item.html + '<ol>' + li;
+        } else if (ul && item && list.tag === 'ol' && ul[1][0] === '„') {
+          item.html += blocks(ul[1]);   // het citaat als los streepje onder een genummerde optie: hoort bij die optie
+        } else if (ol || ul) {
+          endPara();
+          const tag = ol ? 'ol' : 'ul';
+          if (list && list.tag !== tag) endList();
+          if (!list) list = { tag, items: [] };
+          list.items.push({ n: ol ? ol[1] : '', indent, html: blocks(ol ? ol[2] : ul[1]) });
+        } else if (best) {
+          endPara(); endList();
+          // "**Beste optie: de eerste.** Uitleg": het vet loopt door tot in de tekst en gaat daar verder
+          const txt = best[1] && !best[2] && !best[3] && best[4].includes('**') ? '**' + best[4] : best[4];
+          list = { tag: 'best', items: [{ n: '', indent, html: blocks(txt) }] };   // het slotblok; een vervolgregel hoort er nog bij
+        } else if (item && !/^#{1,6}\s/.test(line) && (line[0] === '„' || indent > item.indent ||
+            (list.tag === 'best' ? !gap || !item.html : !gap && (item.html.includes('<blockquote') || goesOn(i, list.tag))))) {
+          item.html += blocks(line);   // het citaat of een vervolgregel onder een punt: hoort bij dat punt
+        } else {
+          endList();
+          if (line.includes('„')) { endPara(); html.push(blocks(line)); }
+          else para.push(inline(line.replace(/^#{1,6}\s+/, '')));
+        }
+        gap = false;
       }
-      if (inOl) out.push('</ol>');
-      if (inUl) out.push('</ul>');
-      return out.join('\n');
+      endPara(); endList();
+      return html.join('');
     }
 
+    function srStatus(t) { const el = document.getElementById('sr-status'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 50); }
     let transientMessages = [];
     function showSystemMessage(text, transient) {
       const div = document.createElement('div');
-      div.className = 'msg system';
+      div.className = 'msg system' + (transient ? ' busy' : '');
       div.textContent = text;
       chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
+      if (!transient) srStatus(text);
       if (transient) transientMessages.push(div);
       return div;
     }
     function clearTransientSystemMessages() {
       transientMessages.forEach(d => d.remove());
       transientMessages = [];
+    }
+    // Fout van de server: toon de zin uit {"error":"…"}, niet de kale JSON
+    function errorText(body, status) {
+      try {
+        const msg = JSON.parse(body).error;
+        if (msg && typeof msg === 'string') return msg;
+      } catch (e) {}
+      if (status === 504 || /TIMEOUT/i.test(body || '')) return 'Het antwoord duurde te lang. Probeer het opnieuw.';
+      return 'Er ging iets mis op de server (fout ' + status + '). Probeer het opnieuw.';
     }
 
     async function sendMessage() {
@@ -609,12 +729,13 @@
 
       const typing = document.createElement('div');
       typing.className = 'typing';
-      typing.innerHTML = '<span></span><span></span><span></span>';
+      typing.innerHTML = '<span class="muted">De caddie zoekt het op in het regelboek</span><i></i><i></i><i></i>';
       chat.appendChild(typing);
       chat.scrollTop = chat.scrollHeight;
 
+      let res = null;
       try {
-        const res = await fetch('/api/chat', {
+        res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-App-Token': APP_TOKEN },
           body: JSON.stringify({ messages: history })
@@ -622,14 +743,16 @@
         typing.remove();
         if (!res.ok) {
           const err = await res.text();
-          showSystemMessage('Fout: ' + (err || res.status));
+          showSystemMessage(errorText(err, res.status));
           send.disabled = false;
           return;
         }
-        const data = await res.json();
+        let raw; try { raw = await res.text(); } catch (e2) { res = null; throw e2; }   // verbinding viel weg tijdens het lezen
+        const data = JSON.parse(raw);
         const reply = data.reply || '(leeg antwoord)';
         history.push({ role: 'assistant', content: reply });
         const msgEl = renderMessage('bot', reply);
+        if (!autoSpeak) srStatus('Antwoord ontvangen'); else document.getElementById('sr-status').textContent = '';
         saveHistory();
         if (autoSpeak) {
           const btn = msgEl.querySelector('.speak-btn');
@@ -637,7 +760,8 @@
         }
       } catch (e) {
         typing.remove();
-        showSystemMessage('Verbindingsfout: ' + e.message);
+        // Geen antwoord ontvangen = geen verbinding; wel antwoord maar onleesbaar = serverfout
+        showSystemMessage(res ? 'Er ging iets mis op de server. Probeer het opnieuw.' : 'Geen verbinding. Controleer je internet en probeer het opnieuw.');
       } finally {
         send.disabled = false;
       }
