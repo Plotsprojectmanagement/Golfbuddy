@@ -65,12 +65,16 @@ h2{font-family:var(--display);font-weight:600;font-size:20px;letter-spacing:.03e
 body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
 .top,.tabs,.bar,.dock{flex:none;width:100%}
 .top{padding-top:max(12px,env(safe-area-inset-top))}
+.top .brand{flex:none}
+.top .chip{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* alleen voor schermlezers */
+.vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* actieregel onder het menu, zoals "‹ Overzicht … Scorekaart ›" op het rondescherm */
 .bar{max-width:520px;margin:0 auto;padding:0 16px;justify-content:space-between}
 /* aan of uit met een vinkje, zoals .check bij Stembediening op /score; hier een knop, omdat het script aria-pressed zet */
-.check{display:flex;align-items:center;gap:8px;border:0;background:none;padding:10px 0;min-height:44px;font-size:16px}
-.check i{flex:none;display:grid;place-items:center;width:22px;height:22px;border:2px solid var(--muted);border-radius:4px;color:transparent}
+.check{display:flex;align-items:center;gap:10px;border:0;background:none;padding:10px 0;min-height:44px;font-size:16px}
+.check i{flex:none;display:grid;place-items:center;width:22px;height:22px;border:1.5px solid var(--muted);border-radius:4px;background:var(--surface);color:transparent}
 .check svg{width:16px;height:16px}
 .check[aria-pressed="true"] i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 
@@ -109,6 +113,7 @@ body:has(#mic.unsupported) .nomic{display:block}
 .opts>li>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;border-radius:50%;background:var(--accent)}
 .opts ul,.best ul{margin:0;padding-left:20px;list-style:disc}
+.opts ol,.best ol{margin:0;padding-left:24px;list-style:decimal}
 /* tekst na de opties is weer een eigen rij over de volle breedte */
 .msg.bot .opts+p{margin:-10px -14px 0;padding:12px 14px 0;border-top:1px solid var(--line)}
 .ord{flex:none;width:30px;height:30px;margin-top:-3px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:18px}
@@ -136,6 +141,9 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
 
 /* invoer onderaan: de .dock van /swing, maar in de gewone stroom; daarin de microfoon en de typregel van het rondescherm */
 .dock{background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+/* vangnet voor een heel laag scherm (toetsenbord open én een foto erbij): de invoer krimpt en scrolt dan zelf,
+   zodat het typveld bereikbaar blijft in plaats van onder de rand te verdwijnen */
+.dock{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .dock-in{max-width:488px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
 #photo-preview{display:none;align-items:center;gap:12px}
 #photo-preview.visible{display:flex}
@@ -147,7 +155,7 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
 .mic span{text-align:left}
 .mic span span{white-space:nowrap}
 .mic.recording{background:var(--alert);color:var(--accent-ink);animation:pulse 1.4s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--alert) 22%,transparent)}}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--alert) 22%,transparent)}}
 @media (prefers-reduced-motion: reduce){.mic.recording,.typing i{animation:none}}
 .mic.unsupported{display:none}
 /* camera: rond naast de microfoon; zonder microfoon (bijvoorbeeld Firefox) wordt het de brede knop met tekst */
@@ -160,14 +168,15 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
 .cmd{align-items:flex-end}
 .cmd textarea{flex:1;min-width:0;display:block;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--bg);border-radius:10px;padding:12px;min-height:48px;max-height:120px;resize:none}
 .cmd textarea::placeholder{color:var(--muted);opacity:1}
-.cmd .btn{flex:none;background:var(--bg)}
+.cmd .btn{flex:none;background:var(--bg);padding-top:11px;padding-bottom:11px}
 /* Stuur kleurt mee zodra er iets te versturen is: tekst in het veld of een foto */
 .cmd textarea:not(:placeholder-shown)+.btn,#photo-preview.visible~.cmd .btn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 
-/* smal scherm (320 px): het label op de microfoon blijft op één regel */
+/* smal scherm (320 px): het label op de microfoon blijft op één regel, en de actieregel past ook bij sterk inzoomen */
 @media (max-width:359px){
   .mic{gap:8px;padding:10px 12px;font-size:17px}
   .mic svg{width:24px;height:24px}
+  .check{gap:8px}
 }
 /* laag scherm (kleine telefoon): de kleine microfoon van het startscherm (.mic.sm), dan houdt het gesprek meer hoogte */
 @media (max-height:640px){
@@ -175,8 +184,15 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
   .mic{min-height:54px;font-size:17px;padding-top:6px;padding-bottom:6px}
   .cam{width:54px;height:54px}
 }
-/* liggend: de invoer op één rij, zodat het gesprek genoeg hoogte houdt */
+/* heel laag scherm (toetsenbord open, sterk ingezoomd): nog iets kleiner, en het typveld groeit minder hoog */
 @media (max-height:500px){
+  .mic{min-height:48px}
+  .cam{width:48px;height:48px}
+  .cmd textarea{max-height:72px}
+}
+/* laag scherm dat breder is dan hoog (liggende telefoon, klein venster): de invoer op één rij, zodat het gesprek
+   genoeg hoogte houdt. Vanaf 388 px breed blijft het typveld daarbij minstens 140 px. */
+@media (max-height:500px) and (min-width:388px) and (min-aspect-ratio:1/1){
   .dock-in{flex-direction:row;flex-wrap:wrap;align-items:flex-end}
   #photo-preview{flex-basis:100%}
   #photo-preview img{width:40px;height:40px}
@@ -205,7 +221,9 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
     <button class="check" id="auto-speak" title="Antwoord automatisch voorlezen" aria-pressed="false"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></i>Altijd voorlezen</button>
   </div>
 
-  <main id="chat" aria-live="polite">
+  <h1 class="vh">Golfregels</h1>
+  <div id="sr-status" class="vh" aria-live="polite"></div>
+  <main id="chat">
     <section class="sec" id="empty">
       <h2>Beschrijf je situatie</h2>
       <p class="muted">Met je stem, een foto of allebei. Je krijgt alle opties met het letterlijke citaat uit het regelboek, en de beste optie.</p>
@@ -545,22 +563,33 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
     // („…” — *Regel 17.1d*) als blockquote met het regelnummer, en "Beste optie:" als gemarkeerd slotblok.
     // De tekst van de server wordt eerst ge-escaped; daarna komen er alleen vaste tags omheen.
     function simpleMarkdown(text) {
-      const esc = text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-      // elk niveau verwerkt zijn stukken apart, zodat tags nooit door elkaar heen kunnen lopen
-      const em = t => t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-      const strong = t => t.split(/\*\*(.+?)\*\*/).map((x, i) => i % 2 ? '<strong>' + em(x) + '</strong>' : em(x)).join('');
-      const both = t => t.split(/\*\*\*([^*\n]+)\*\*\*/).map((x, i) => i % 2 ? '<strong><em>' + x + '</em></strong>' : strong(x)).join('');
-      const inline = s => s.split(/`([^`]+)`/).map((x, i) => i % 2 ? '<code>' + x + '</code>' : both(x)).join('');
+      const esc = text.replace(/[\u0001\u0002]/g, '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+      // Opmaak binnen een regel. Elk afgewerkt stuk (code, vet, cursief) wordt even vervangen door een merkteken,
+      // zodat een volgende stap er niet meer in kan knippen: tags kunnen daardoor nooit door elkaar heen lopen.
+      const inline = s => {
+        const done = [];
+        const keep = h => '\u0001' + (done.push(h) - 1) + '\u0002';
+        const em = t => t.replace(/(^|[^*])\*([^*\n]+)\*/g, (m, a, b) => a + keep('<em>' + b + '</em>'));
+        let t = s.replace(/`([^`]+)`/g, (m, c) => keep('<code>' + c + '</code>'))
+          .replace(/\*\*\*([^*\n]+)\*\*\*/g, (m, c) => keep('<strong><em>' + c + '</em></strong>'))
+          .replace(/\*\*(.+?)\*\*/g, (m, c) => keep('<strong>' + em(c) + '</strong>'));
+        t = em(t);
+        for (let i = 0; i < 8 && t.indexOf('\u0001') >= 0; i++) t = t.replace(/\u0001(\d+)\u0002/g, (m, n) => done[n]);
+        return t;
+      };
       const quote = (q, rule) => '<blockquote><p>„' + inline(q.trim()) + '”</p>' + (rule ? '<cite>' + rule.trim() + '</cite>' : '') + '</blockquote>';
       // één regel tekst wordt een rij blokken: gewone tekst als <p>, elk citaat als <blockquote>
+      // Een citaat loopt van „ tot de ” vóór het regelnummer. Een woord tussen aanhalingstekens ín het citaat
+      // (“…” uit het regelboek, of „…”) hoort erbij; een los „woord” in de gewone tekst ervoor niet.
       const blocks = s => {
-        const alone = s.match(/^„([^„]+)”$/);
+        const alone = s.match(/^„((?:[^„]|„[^„”]*”){1,2000}|[^„]{2001,})”$/);
         if (alone) return quote(alone[1]);
-        const out = [], cite = /„([^„]+?)”\s*[—–-]\s*\*(Regel[^*]*)\*/g;
-        const p = t => { t = t.replace(/^[\s.,;:]+/, '').trim(); if (t) out.push('<p>' + inline(t) + '</p>'); };
+        const out = [], cite = /„((?:[^„]|„[^„”]*”){1,2000}?|[^„]{2001,}?)”\s*[—–-]\s*\*(Regel[^*]*)\*/g;
+        // leestekens die na een citaat achterblijven ("… — *Regel 1*. En verder") horen niet aan het begin van de tekst erna
+        const p = (t, after) => { t = (after ? t.replace(/^[\s.,;:]+/, '') : t).trim(); if (t) out.push('<p>' + inline(t) + '</p>'); };
         let last = 0, m;
-        while ((m = cite.exec(s))) { p(s.slice(last, m.index)); out.push(quote(m[1], m[2])); last = cite.lastIndex; }
-        p(s.slice(last));
+        while ((m = cite.exec(s))) { p(s.slice(last, m.index), last > 0); out.push(quote(m[1], m[2])); last = cite.lastIndex; }
+        p(s.slice(last), last > 0);
         return out.join('');
       };
       const html = [];
@@ -569,21 +598,45 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
       const endList = () => {
         if (list && list.tag === 'best') html.push('<div class="best"><span class="ord" aria-hidden="true">' + CHECK_HTML + '</span><div><b>Beste optie</b>' + list.items[0].html + '</div></div>');
         else if (list) html.push('<' + list.tag + ' class="opts" role="list">' + list.items.map(it =>
-          '<li' + (it.n ? ' value="' + it.n + '"><span class="ord" aria-hidden="true">' + it.n + '</span>' : '>') + '<div>' + it.html + '</div></li>').join('') + '</' + list.tag + '>');
+          '<li' + (it.n ? ' value="' + it.n + '"><span class="ord">' + it.n + '</span>' : '>') + '<div>' + it.html + '</div></li>').join('') + '</' + list.tag + '>');
         list = null;
       };
-      for (const raw of esc.split('\n')) {
-        const line = raw.trim(), indent = raw.length - raw.trimStart().length;
+      const lines = esc.split('\n');
+      // Gaat de lijst na regel i nog verder, of volgt er direct een citaat? Dan hoort een losse regel onder een punt
+      // bij dat punt. Zo niet, dan is het een slotzin en eindigt de lijst daar.
+      const goesOn = (i, tag) => {
+        const next = tag === 'ol' ? /^\s*\d{1,2}[.)]\s+\S/ : /^\s*[-•*]\s+\S/;
+        if (lines[i].includes('„')) return true;   // de uitleg bevat zelf het citaat
+        let first = true, para = true;
+        for (let j = i + 1; j < lines.length; j++) {
+          if (!lines[j].trim()) { para = false; continue; }
+          if (first && /^\s*(?:[-•*]\s+)?„/.test(lines[j])) return true;
+          if (para && lines[j].includes('„')) return true;   // het citaat volgt verderop in hetzelfde blok
+          if (next.test(lines[j])) return true;
+          first = false;
+        }
+        return false;
+      };
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i], line = raw.trim(), indent = raw.length - raw.trimStart().length;
         if (!line) { endPara(); gap = true; continue; }
         const ol = line.match(/^(\d{1,2})[.)]\s+(.+)/);
         const ul = line.match(/^[-•*]\s+(.+)/);
-        const best = line.match(/^(?:\*\*)?Beste optie(?:\*\*)?:(?:\*\*)?\s*(.*)/i);
+        const best = line.match(/^(\*\*)?Beste optie(\*\*)?:(\*\*)?\s*(.*)/i);
         const item = list && list.items[list.items.length - 1];
-        if (item && ul && indent > item.indent + 1) {
+        const deeper = item && indent > item.indent + 1;
+        if (deeper && ul) {
           // ingesprongen streepje: hoort bij het punt erboven; een citaat blijft een citaat
           const li = '<li>' + inline(ul[1]) + '</li></ul>';
           if (ul[1].includes('„')) item.html += blocks(ul[1]);
           else item.html = item.html.endsWith('</ul>') ? item.html.slice(0, -5) + li : item.html + '<ul>' + li;
+        } else if (deeper && ol && (item.html.endsWith('</ol>') || +ol[1] !== +item.n + 1)) {
+          // ingesprongen nummers: stappen binnen het punt erboven, met hun eigen nummers
+          const li = '<li value="' + ol[1] + '">' + inline(ol[2]) + '</li></ol>';
+          if (ol[2].includes('„')) item.html += blocks(ol[2]);
+          else item.html = item.html.endsWith('</ol>') ? item.html.slice(0, -5) + li : item.html + '<ol>' + li;
+        } else if (ul && item && list.tag === 'ol' && ul[1][0] === '„') {
+          item.html += blocks(ul[1]);   // het citaat als los streepje onder een genummerde optie: hoort bij die optie
         } else if (ol || ul) {
           endPara();
           const tag = ol ? 'ol' : 'ul';
@@ -592,8 +645,11 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
           list.items.push({ n: ol ? ol[1] : '', indent, html: blocks(ol ? ol[2] : ul[1]) });
         } else if (best) {
           endPara(); endList();
-          list = { tag: 'best', items: [{ n: '', indent, html: blocks(best[1]) }] };   // het slotblok; een vervolgregel hoort er nog bij
-        } else if (item && (!gap || line[0] === '„' || indent > item.indent)) {
+          // "**Beste optie: de eerste.** Uitleg": het vet loopt door tot in de tekst en gaat daar verder
+          const txt = best[1] && !best[2] && !best[3] && best[4].includes('**') ? '**' + best[4] : best[4];
+          list = { tag: 'best', items: [{ n: '', indent, html: blocks(txt) }] };   // het slotblok; een vervolgregel hoort er nog bij
+        } else if (item && !/^#{1,6}\s/.test(line) && (line[0] === '„' || indent > item.indent ||
+            (list.tag === 'best' ? !gap || !item.html : !gap && (item.html.includes('<blockquote') || goesOn(i, list.tag))))) {
           item.html += blocks(line);   // het citaat of een vervolgregel onder een punt: hoort bij dat punt
         } else {
           endList();
@@ -606,6 +662,7 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
       return html.join('');
     }
 
+    function srStatus(t) { const el = document.getElementById('sr-status'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 50); }
     let transientMessages = [];
     function showSystemMessage(text, transient) {
       const div = document.createElement('div');
@@ -613,6 +670,7 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
       div.textContent = text;
       chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
+      if (!transient) srStatus(text);
       if (transient) transientMessages.push(div);
       return div;
     }
@@ -673,8 +731,9 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
       chat.appendChild(typing);
       chat.scrollTop = chat.scrollHeight;
 
+      let res = null;
       try {
-        const res = await fetch('/api/chat', {
+        res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-App-Token': APP_TOKEN },
           body: JSON.stringify({ messages: history })
@@ -690,6 +749,7 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
         const reply = data.reply || '(leeg antwoord)';
         history.push({ role: 'assistant', content: reply });
         const msgEl = renderMessage('bot', reply);
+        if (!autoSpeak) srStatus('Antwoord ontvangen');
         saveHistory();
         if (autoSpeak) {
           const btn = msgEl.querySelector('.speak-btn');
@@ -697,7 +757,8 @@ ul.opts>li::before{content:"";flex:none;width:8px;height:8px;margin:8px 11px 0;b
         }
       } catch (e) {
         typing.remove();
-        showSystemMessage('Verbindingsfout: ' + e.message);
+        // Geen antwoord ontvangen = geen verbinding; wel antwoord maar onleesbaar = serverfout
+        showSystemMessage(res ? 'Er ging iets mis op de server. Probeer het opnieuw.' : 'Geen verbinding. Controleer je internet en probeer het opnieuw.');
       } finally {
         send.disabled = false;
       }
