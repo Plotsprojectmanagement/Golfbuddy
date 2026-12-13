@@ -141,6 +141,13 @@ tr.tap{cursor:pointer}
 .mk.b2{outline:2px solid var(--under);outline-offset:2px}
 .mk.o2{outline:2px solid var(--over);outline-offset:2px}
 
+/* sfeerbeelden */
+.fig{margin:0;position:relative}
+.art{display:block;width:100%;height:auto;border-radius:12px}
+.fig small{display:block;font-size:12px;color:var(--muted);text-align:right;margin-top:2px}
+.bancap{position:absolute;left:14px;right:14px;bottom:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:1px}
+.bancap b{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.bancap span{font-size:14px}
 table.rt td:first-child,table.rt th:first-child{text-align:left;padding-left:12px}
 table.rt .muted{font-size:13px}
 table.kv td:first-child{text-align:left;padding-left:12px}
@@ -569,6 +576,52 @@ function heardHTML(){
 }
 function updateVoice(){ var v = $('#voice'); if (!v) return; var cur = $('#cmd'), val = cur ? cur.value : '', foc = document.activeElement === cur; v.innerHTML = voiceHTML(); if (val) $('#cmd').value = val; if (foc) $('#cmd').focus(); }
 
+/* ---------- sfeerbeelden: getekende illustraties, geen afbeelding van de echte baan of hole ---------- */
+function hsh(s){ var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+function rnd(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function f1(v){ return Math.round(v * 10) / 10; }
+/* hole van links (tee) naar rechts (green); de lengte volgt de par, de rest is per hole willekeurig maar vast */
+function holeArt(par, key){
+  var R = rnd(hsh(key)), cy = 55, long = par >= 5, short = par <= 3;
+  var tx = short ? 92 : long ? 24 : 44, gx = short ? 276 : long ? 330 : 306;
+  var ty = f1(cy + (R() - .5) * 14), gy = f1(cy + (R() - .5) * 14), my = f1(cy + (R() - .5) * 30), mx = (tx + gx) / 2;
+  var s = '<svg class="art" viewBox="0 0 360 110" aria-hidden="true"><rect width="360" height="110" rx="12" fill="#3B7D4A"/>';
+  var n = 8 + Math.floor(R() * 5), i;
+  for (i = 0; i < n; i++) {
+    var x = f1(10 + R() * 340), top = R() < .5, r = f1(7 + R() * 5), y = f1(top ? 4 + R() * 14 : 106 - R() * 14);
+    s += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#1E4A2C"/><circle cx="' + f1(x - r * .2) + '" cy="' + f1(y - r * .25) + '" r="' + f1(r * .55) + '" fill="#2A5F38"/>';
+  }
+  var line = 'M' + (tx + 12) + ',' + ty + ' Q' + mx + ',' + my + ' ' + (gx - 6) + ',' + gy;
+  if (short) s += '<ellipse cx="' + gx + '" cy="' + gy + '" rx="42" ry="31" fill="#6DB56A"/>';
+  else s += '<path d="M' + (tx + 34) + ',' + ty + ' Q' + mx + ',' + my + ' ' + (gx - 30) + ',' + gy + '" fill="none" stroke="#6DB56A" stroke-width="' + (long ? 32 : 36) + '" stroke-linecap="round"/>' +
+    '<path d="M' + (tx + 34) + ',' + ty + ' Q' + mx + ',' + my + ' ' + (gx - 30) + ',' + gy + '" fill="none" stroke="#7CC277" stroke-width="11" stroke-linecap="round" opacity=".7"/>';
+  var slots = [[-18,-30],[14,-31],[-16,30],[16,31],[-40,-14],[-40,16]], nb = 1 + Math.floor(R() * 2) + (long ? 1 : 0);
+  for (i = 0; i < nb; i++) { var k = Math.floor(R() * slots.length), b = slots.splice(k, 1)[0]; s += '<ellipse cx="' + (gx + b[0]) + '" cy="' + f1(gy + b[1] * .8) + '" rx="11" ry="6.5" fill="#EBDCAE" stroke="#D3C08A"/>'; }
+  if (!short) s += '<ellipse cx="' + f1(tx + (gx - tx) * (.42 + R() * .2)) + '" cy="' + f1(my + (R() < .5 ? -1 : 1) * 25) + '" rx="12" ry="6.5" fill="#EBDCAE" stroke="#D3C08A"/>';
+  s += '<ellipse cx="' + gx + '" cy="' + gy + '" rx="24" ry="19" fill="#A9DC8E"/>' +
+    '<path d="' + line + '" fill="none" stroke="#fff" stroke-width="1.3" stroke-dasharray="2 5" stroke-linecap="round" opacity=".65"/>' +
+    '<rect x="' + (tx - 9) + '" y="' + f1(ty - 7) + '" width="18" height="14" rx="3" fill="#8FD083"/><circle cx="' + (tx + 4) + '" cy="' + f1(ty - 4) + '" r="1.6" fill="#fff"/><circle cx="' + (tx + 4) + '" cy="' + f1(ty + 4) + '" r="1.6" fill="#fff"/>' +
+    '<ellipse cx="' + gx + '" cy="' + gy + '" rx="3" ry="1.6" fill="#1B3A25"/><path d="M' + gx + ',' + gy + ' V' + f1(gy - 25) + '" stroke="#fff" stroke-width="1.6"/><path d="M' + gx + ',' + f1(gy - 25) + ' l12,4 l-12,4 z" fill="#D93A2B"/>';
+  return s + '</svg>';
+}
+function holeFig(par, key){ return '<figure class="fig">' + holeArt(par, key) + '<small>Sfeerbeeld, niet de echte hole</small></figure>'; }
+/* landschap als kopbeeld; lucht, heuvels en vlag verschillen per baan */
+function courseArt(key){
+  var R = rnd(hsh(key)), id = 'sky' + hsh(key).toString(36);
+  var pal = [['#BFE3F5','#EAF6EC'],['#F7D9A8','#FBEFD9'],['#CFE8E0','#F1F7E6']][Math.floor(R() * 3)];
+  var s = '<svg class="art" viewBox="0 0 360 130" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + pal[0] + '"/><stop offset="1" stop-color="' + pal[1] + '"/></linearGradient><clipPath id="c' + id + '"><rect width="360" height="130" rx="12"/></clipPath></defs><g clip-path="url(#c' + id + ')">' +
+    '<rect width="360" height="130" fill="url(#' + id + ')"/><circle cx="' + f1(60 + R() * 240) + '" cy="' + f1(26 + R() * 14) + '" r="15" fill="#FFF3C4" opacity=".95"/>' +
+    '<path d="M0,70 Q90,' + f1(40 + R() * 20) + ' 180,' + f1(62 + R() * 10) + ' T360,' + f1(56 + R() * 12) + ' V130 H0Z" fill="#8CC09A"/>';
+  var n = 4 + Math.floor(R() * 4), i;
+  for (i = 0; i < n; i++) { var x = f1(12 + R() * 336), r = f1(7 + R() * 5); s += '<circle cx="' + x + '" cy="' + f1(70 - R() * 6) + '" r="' + r + '" fill="#3F7F55"/>'; }
+  var gx = f1(210 + R() * 100);
+  s += '<path d="M0,88 Q110,' + f1(62 + R() * 14) + ' 220,' + f1(82 + R() * 8) + ' T360,80 V130 H0Z" fill="#4F9A63"/>' +
+    '<ellipse cx="' + gx + '" cy="93" rx="30" ry="6.5" fill="#A2DA8E"/><path d="M' + gx + ',93 V62" stroke="#fff" stroke-width="1.8"/><path d="M' + gx + ',62 l14,5 l-14,5 z" fill="#D93A2B"/>' +
+    '<path d="M0,106 Q120,' + f1(90 + R() * 8) + ' 240,102 T360,100 V130 H0Z" fill="#2F7A48"/><rect y="84" width="360" height="46" fill="#0B2415" opacity=".28"/></g>';
+  return s + '</svg>';
+}
+function banner(key, title, sub){ return '<figure class="fig">' + courseArt(key) + '<figcaption class="bancap"><b>' + esc(title) + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</figcaption></figure>'; }
+
 /* ---------- schermen ---------- */
 /* keuzelijst met banen; banen van dezelfde club ("Club - lus") staan bij elkaar onder de clubnaam */
 function courseSelect(id, list, cur, empty){
@@ -603,6 +656,9 @@ function vHome(){
     h += '<section class="card sec"><h2>Ronde opgeslagen</h2><div><b>' + esc(ld.courseName) + '</b><div class="muted">' + tl.played + ' van ' + ld.holes.length + ' holes' + (tl.played ? ' · ' + tl.strokes + ' slagen' : '') + (ld.players[0].ph != null ? ' · ' + tl.pts + ' ptn' : '') + withText(ld) + '</div></div>' +
       shareHTML(ld) + '<button class="btn wide" data-act="card" data-id="' + esc(ld.id) + '">Bekijk scorekaart</button><p class="muted" style="margin:0">Deze ronde is bewaard en telt mee in je statistieken.</p><button class="btn danger wide" data-act="dellast">' + (view.confirm ? 'Zeker weten? Tik nog een keer om te verwijderen' : 'Niet bewaren: verwijder deze ronde') + '</button></section>';
   }
+  var bc = [c1, c2].filter(Boolean);
+  h += bc.length ? banner(bc.map(function(c){ return c.name; }).join(' + '), bc.map(function(c){ return c.name; }).join(' + '), bc.reduce(function(s,c){ return s + c.holes.length; }, 0) + ' holes · par ' + bc.reduce(function(s,c){ return s + parOf(c.holes); }, 0))
+    : banner('golfscore', 'Golfscore', 'Kies een baan en start je ronde');
   h += '<section class="sec"><h2>Nieuwe ronde</h2>' +
     '<label class="field" for="c1">Baan<span class="selrow">' + courseSelect('c1', all, sel[0], 'Kies een baan') +
     (c1 ? '<button class="edit" data-act="edit" data-id="' + esc(c1.id) + '">Wijzig</button>' : '') + '</span></label>';
@@ -728,6 +784,7 @@ function vPlay(){
   h += '<section class="hole"><button class="arrow" data-act="prev" aria-label="Vorige hole"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
     '<div class="hole-mid"><div class="hole-n">Hole ' + (i+1) + '<small> van ' + n + '</small></div><div class="hole-meta">Par ' + hole.par + ' · SI ' + hole.si + (!multi && rc ? ' · ' + slagMee(rc) : '') + '</div></div>' +
     '<button class="arrow" data-act="next" aria-label="Volgende hole"' + (i === n-1 ? ' disabled' : '') + '>›</button></section>';
+  h += holeFig(hole.par, r.courseName + '#' + i);
   if (multi) {
     h += '<section class="list" aria-label="Spelers">';
     r.players.forEach(function(q, k){
@@ -820,7 +877,7 @@ function vCard(){
   var r = state.rounds[view.id]; if (!r || r.deleted) { view = { name:'home' }; return vHome(); }
   var n = r.holes.length, active = !r.finished, multi = r.players.length > 1, p0 = r.players[0], t = totals(r, p0);
   var h = '<nav class="bar"><button class="link" data-act="' + (active ? 'resume' : view.from === 'stats' ? 'stats' : 'home') + '">‹ ' + (active ? 'Terug naar hole ' + (r.cur+1) : view.from === 'stats' ? 'Statistieken' : 'Overzicht') + '</button></nav>';
-  h += '<section class="sec"><h2>' + esc(r.courseName) + '</h2><div class="muted">' + esc(fmtDate(r.date)) + (!multi && p0.ph != null ? ' · playing handicap ' + p0.ph : '') + '</div></section>';
+  h += banner(r.courseName, r.courseName, esc(fmtDate(r.date)) + (!multi && p0.ph != null ? ' · playing handicap ' + p0.ph : ''));
   var tap = function(j){ return active ? ' class="tap" data-act="goto" data-i="' + j + '"' : ''; };
   if (multi) {
     h += '<div class="tablewrap"><table><thead><tr><th>Hole</th><th>Par</th><th>SI</th>' + r.players.map(function(q){ return '<th>' + esc(q.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
