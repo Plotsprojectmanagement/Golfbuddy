@@ -141,6 +141,8 @@ tr.tap{cursor:pointer}
 .mk.b2{outline:2px solid var(--under);outline-offset:2px}
 .mk.o2{outline:2px solid var(--over);outline-offset:2px}
 
+table.rt td:first-child,table.rt th:first-child{text-align:left;padding-left:12px}
+table.rt .muted{font-size:13px}
 table.kv td:first-child{text-align:left;padding-left:12px}
 table.kv td:last-child{text-align:right;padding-right:12px;font-weight:600}
 /* baan bewerken */
@@ -170,7 +172,7 @@ select{font:inherit;color:var(--ink);border:1px solid var(--line);background:var
 </style>
 </head>
 <body>
-<header class="top"><span class="brand">Golfscore</span><span class="chip" id="sync">Op dit toestel</span></header>
+<header class="top"><span class="brand">Golfscore</span><span class="chip" id="sync">Op dit toestel</span><button class="link" data-act="stats">Statistieken</button></header>
 <main class="wrap" id="app"></main>
 
 <script>
@@ -680,7 +682,7 @@ function vStats(){
       if (fw[i] && S.fw.hasOwnProperty(fw[i])) { S.fwN++; S.fw[fw[i]]++; }
       var g = gir(r, i); if (g != null) { S.girN++; if (g) S.gir++; }
     });
-    if ((n === 18 || n === 9) && t.played === n) S.full[n].push({ strokes: t.picked ? null : t.strokes, pts: p.ph != null ? t.pts : null });
+    if ((n === 18 || n === 9) && t.played === n) S.full[n].push({ strokes: t.picked ? null : t.strokes, pts: p.ph != null ? t.pts : null, putts: t.puttHoles === n ? t.putts : null });
   });
   var scored = S.holes - S.picked, per18 = scored ? (S.strokes - S.par) / scored * 18 : null;
   h += '<section class="tot"><div><b>' + rs.length + '</b><span>' + (rs.length === 1 ? 'ronde' : 'rondes') + '</span></div><div><b>' + S.holes + '</b><span>holes gespeeld</span></div><div><b>' +
@@ -689,25 +691,29 @@ function vStats(){
   var avg = function(v){ return v.length ? one(v.reduce(function(a, b){ return a + b; }, 0) / v.length) : '–'; };
   var fullRow = function(n){
     var a = S.full[n]; if (!a.length) return '';
-    var st = vals(a, 'strokes'), pt = vals(a, 'pts');
-    return '<tr><td>' + n + ' holes</td><td>' + a.length + '</td><td>' + avg(st) + '</td><td>' + (st.length ? Math.min.apply(null, st) : '–') + '</td><td>' + avg(pt) + '</td><td>' + (pt.length ? Math.max.apply(null, pt) : '–') + '</td></tr>';
+    var st = vals(a, 'strokes'), pt = vals(a, 'pts'), pu = vals(a, 'putts');
+    return '<tr><td>' + n + ' holes</td><td>' + a.length + '</td><td>' + avg(st) + '</td><td>' + (st.length ? Math.min.apply(null, st) : '–') + '</td><td>' + avg(pt) + '</td><td>' + (pt.length ? Math.max.apply(null, pt) : '–') + '</td><td>' + avg(pu) + '</td></tr>';
   };
   h += '<section class="sec"><h2>Volledige rondes</h2>';
-  if (S.full[18].length || S.full[9].length) h += '<div class="tablewrap"><table><thead><tr><th></th><th>Rondes</th><th>Gem. slagen</th><th>Beste</th><th>Gem. ptn</th><th>Beste ptn</th></tr></thead><tbody>' + fullRow(18) + fullRow(9) + '</tbody></table></div>' +
-    '<p class="muted" style="margin:0">Rondes waarin alle holes zijn ingevuld. Een ronde met een streep telt niet mee in de slagen, wel in de Stableford-punten.</p>';
+  if (S.full[18].length || S.full[9].length) h += '<div class="tablewrap"><table><thead><tr><th></th><th>Rondes</th><th>Gem. slagen</th><th>Beste</th><th>Gem. ptn</th><th>Beste ptn</th><th>Gem. putts</th></tr></thead><tbody>' + fullRow(18) + fullRow(9) + '</tbody></table></div>' +
+    '<p class="muted" style="margin:0">Rondes waarin alle holes zijn ingevuld. Een ronde met een streep telt niet mee in de slagen, wel in de Stableford-punten. Putts per ronde tellen alleen als je ze op elke hole hebt ingevuld.</p>';
   else h += '<p class="muted" style="margin:0">Nog geen ronde van 9 of 18 holes waarin alle holes zijn ingevuld.</p>';
   h += '</section>';
   var kv = function(rows){ return '<div class="tablewrap"><table class="kv"><tbody>' + rows.map(function(r){ return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</tbody></table></div>'; };
   var cnt = function(a, b){ return b ? a + ' van ' + b + ' (' + pct(a, b) + ')' : '–'; };
   var rows = [];
-  [3,4,5].forEach(function(pp){ var b = S.byPar[pp]; if (b.n) rows.push(['Gemiddelde score op par ' + pp, b.s / b.n < 10 ? (b.s / b.n).toFixed(2).replace('.', ',') : one(b.s / b.n)]); });
+  [3,4,5].forEach(function(pp){ var b = S.byPar[pp]; if (b.n) { var dv = b.s / b.n - pp; rows.push(['Par ' + pp + ' (' + b.n + (b.n === 1 ? ' hole' : ' holes') + ')', (dv > 0.004 ? '+' : dv < -0.004 ? '−' : '') + Math.abs(dv).toFixed(2).replace('.', ',') + ' t.o.v. par · gem. ' + (b.s / b.n).toFixed(2).replace('.', ',')]); } });
   rows.push(['Putts per hole', S.puttHoles ? (S.putts / S.puttHoles).toFixed(2).replace('.', ',') + ' · ' + one(S.putts / S.puttHoles * 18) + ' per 18 holes' : '–']);
   rows.push(['Fairways geraakt', cnt(S.fw.h, S.fwN)]);
   if (S.fwN - S.fw.h) rows.push(['Fairway gemist', 'links ' + S.fw.l + ' · rechts ' + S.fw.r + ' · kort ' + S.fw.s]);
   rows.push(['Green in regulation', cnt(S.gir, S.girN)]);
   h += '<section class="sec"><h2>Spel</h2>' + kv(rows) + '<p class="muted" style="margin:0">Fairways tellen op holes waar je ze hebt ingevuld, green in regulation op holes waar je putts hebt ingevuld.</p></section>';
   if (S.holes) h += '<section class="sec"><h2>Scores per hole</h2>' + kv([['Eagle of beter', S.dist.e], ['Birdie', S.dist.b], ['Par', S.dist.p], ['Bogey', S.dist.bo], ['Dubbel bogey of meer', S.dist.d], ['Streep', S.picked]].map(function(r){ return [r[0], r[1] + ' (' + pct(r[1], S.holes) + ')']; })) + '</section>';
-  h += '<section class="sec"><h2>' + (rs.length < all.length ? 'Deze rondes' : 'Alle rondes') + '</h2><div class="card" style="padding:2px 14px">' + rs.map(histRow).join('') + '</div></section>';
+  h += '<section class="sec"><h2>Per ronde</h2><div class="tablewrap"><table class="rt"><thead><tr><th>Ronde</th><th>Score</th><th>Par</th><th>Putts</th><th>Fw</th><th>GIR</th></tr></thead><tbody>' + rs.map(function(r){
+    var p = r.players[0], t = totals(r, p), st = stats(r), dt = '';
+    try { dt = new Date(r.date).toLocaleDateString('nl-NL', { day:'numeric', month:'short', year:'2-digit' }); } catch (e) {}
+    return '<tr class="tap" data-act="card" data-id="' + esc(r.id) + '"><td><b>' + esc(dt) + '</b><br><span class="muted">' + esc(r.courseName) + ' · ' + t.played + '/' + r.holes.length + '</span></td><td><b>' + (t.played - t.picked ? t.strokes : '–') + '</b></td><td>' + (t.played - t.picked ? vsPar(t.strokes - t.par) : '–') + '</td><td>' + (t.puttHoles ? t.putts : '–') + '</td><td>' + pct(st.fwHit, st.fwN) + '</td><td>' + pct(st.gir, st.girN) + '</td></tr>';
+  }).join('') + '</tbody></table></div><p class="muted" style="margin:0">Tik op een ronde voor de scorekaart. Score en putts zijn het totaal van de ingevulde holes.</p></section>';
   return h;
 }
 function withText(r){ return r.players.length > 1 ? ' · met ' + r.players.slice(1).map(function(p){ return esc(p.name); }).join(', ') : ''; }
