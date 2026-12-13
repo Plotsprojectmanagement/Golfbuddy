@@ -97,6 +97,8 @@ a.btn.share{background:var(--accent);color:var(--accent-ink);border-color:var(--
 .voice{display:flex;flex-direction:column;gap:10px}
 .mic{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;border-radius:34px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:19px;padding:10px 20px}
 .mic svg{width:28px;height:28px;flex:none}
+.mic.sm{min-height:54px;font-size:17px}
+#hvoice:empty{display:none}
 .mic.on{background:var(--alert);color:#fff;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--alert) 22%,transparent)}}
 @media (prefers-reduced-motion: reduce){.mic.on{animation:none}}
@@ -547,10 +549,16 @@ function micClick(){
     else if (code === 'unavailable') { micOff = true; heard = { said:'', msg:'Stembediening is hier niet beschikbaar. Typ je score of gebruik de knoppen.', ok:false }; }
     else if (code === 'rate_limited') heard = { said:'', msg:'De microfoon is even bezet. Probeer het zo opnieuw.', ok:false };
     else if (code !== 'dismissed') heard = { said:'', msg:'De microfoon werkte niet. Probeer het opnieuw.', ok:false };
+    if (view.name === 'home') { hheard = { said:'', msg:heard.msg.replace('typ je score', 'kies de baan in de lijst').replace('Typ je score of gebruik de knoppen', 'Kies de baan in de lijst'), ok:heard.ok }; quiet(); render(); }
     if (view.name === 'play') render();
   });
 }
 function onFinal(e){
+  if (view.name === 'home') {
+    var hr = handleHomeText(e.text);
+    if (hr && hr.ok && !hr.started) dict.stop().catch(function(){}).then(function(){ if (state.settings.speak && tts) tts.speak(hr.msg.split('. Zeg')[0], { language:'nl' }).catch(function(){}); });
+    return;
+  }
   var r0 = R(), hole0 = r0 ? r0.cur : -1;
   var res = handleText(e.text);
   if (!res) return;
@@ -581,6 +589,109 @@ function heardHTML(){
   return h;
 }
 function updateVoice(){ var v = $('#voice'); if (!v) return; var cur = $('#cmd'), val = cur ? cur.value : '', foc = document.activeElement === cur; v.innerHTML = voiceHTML(); if (val) $('#cmd').value = val; if (foc) $('#cmd').focus(); }
+
+/* ---------- baan kiezen met je stem (hoofdscherm) ---------- */
+var hheard = { said:'', msg:'', ok:true };
+var CSTOP = { de:1, het:1, van:1, golfbaan:1, golfclub:1, golfpark:1, golfcentrum:1, golf:1, baan:1, club:1, kies:1, selecteer:1, ik:1, wil:1, speel:1, spelen:1, op:1, naar:1, holes:1, hole:1, lus:1, en:1, plus:1, met:1, tot:1, par:1, graag:1, bij:1, the:1 };
+/* klanken gelijktrekken: de spraakherkenning schrijft "Vuursche" als "vuurse", "Lynden" als "linden" */
+function phon(w){ return w.replace(/sch/g,'s').replace(/ck/g,'k').replace(/ph/g,'f').replace(/gh/g,'g').replace(/ij|y/g,'i').replace(/[cq]u?/g,'k').replace(/x/g,'ks').replace(/z/g,'s').replace(/dt?$/,'t').replace(/(.)\1+/g,'$1'); }
+function lev(a, b){
+  var m = a.length, n = b.length, prev = [], i, j; for (j = 0; j <= n; j++) prev[j] = j;
+  for (i = 1; i <= m; i++) { var cur = [i]; for (j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); prev = cur; }
+  return prev[n];
+}
+function ctoks(text){
+  var s = ' ' + norm(text) + ' ';
+  s = s.replace(/ (eerste|1e) (negen|9) /g, ' 1 9 ').replace(/ (tweede|2e) (negen|9) /g, ' 10 18 ').replace(/ tot en met | t m /g, ' ');
+  return s.trim().split(' ').filter(Boolean).map(function(w){ return NUM.hasOwnProperty(w) ? String(NUM[w]) : w; }).filter(function(w){ return !CSTOP[w]; }).map(phon);
+}
+/* gesproken woorden, ook aan elkaar geplakt ("bent woud" -> "bentwoud") */
+function units(t){ var u = t.slice(), i; for (i = 0; i + 1 < t.length; i++) u.push(t[i] + t[i+1]); for (i = 0; i + 2 < t.length; i++) u.push(t[i] + t[i+1] + t[i+2]); return u; }
+function tokHit(ct, us){
+  return us.some(function(u){
+    if (u === ct) return true;
+    if (/^\d+$/.test(ct) || /^\d+$/.test(u)) return false;
+    var mn = Math.min(u.length, ct.length);
+    if (mn >= 4 && (u.indexOf(ct) === 0 || u.lastIndexOf(ct) === u.length - ct.length && u.length > ct.length)) return true;
+    if (mn >= 5 && ct.indexOf(u) === 0 && ct.length - u.length <= 3) return true;
+    return mn >= 4 && Math.abs(u.length - ct.length) <= 2 && lev(u, ct) <= (mn >= 9 ? 2 : 1);
+  });
+}
+/* ook raak als twee woorden van de baannaam aan elkaar zijn gezegd ("hogedijk") */
+function tokHitAt(toks, i, us){ return tokHit(toks[i], us) || i > 0 && us.indexOf(toks[i-1] + toks[i]) >= 0 || i + 1 < toks.length && us.indexOf(toks[i] + toks[i+1]) >= 0; }
+function cScore(c, main, ctx){
+  var nm = c.name, hint = [], m;
+  while ((m = nm.match(/\(([^)]*)\)/))) { hint = hint.concat(ctoks(m[1])); nm = nm.replace(m[0], ' '); }
+  var toks = ctoks(nm), um = units(main), uc = units(ctx), sc = 0, full = 0;
+  toks.forEach(function(t, i){ if (tokHitAt(toks, i, um)) { sc += 1; full++; } else if (tokHit(t, uc)) sc += .3; else sc -= .1; });
+  hint.forEach(function(t){ if (tokHit(t, um) || tokHit(t, uc)) sc += .2; });
+  return full ? sc : 0;
+}
+/* geeft { c:baan } bij één duidelijke winnaar, { amb:[banen] } bij gelijke stand, anders null */
+function bestCourse(list, main, ctx){
+  var sc = list.map(function(c){ return { c:c, s:cScore(c, main, ctx || []) }; }).filter(function(x){ return x.s >= .7; }).sort(function(a,b){ return b.s - a.s; });
+  if (!sc.length) return null;
+  var top = sc.filter(function(x){ return sc[0].s - x.s < .05; });
+  return top.length === 1 ? { c:top[0].c, s:sc[0].s } : { amb:top.map(function(x){ return x.c; }) };
+}
+function pickCourses(text){
+  var all = courses(), whole = ctoks(text);
+  if (!whole.length) return null;
+  var parts = (' ' + norm(text).replace(/ tot en met /g, ' ') + ' ').split(/ en | plus | \+ /).map(ctoks).filter(function(p){ return p.length; });
+  var w = bestCourse(all, whole);
+  if (parts.length === 2) {
+    // "Nunspeet noord en zuid": twee lussen van 9 holes; staat de combinatie als één baan in de lijst, dan wint die
+    var mt = w && w.c ? ctoks(w.c.name.replace(/\([^)]*\)/g, ' ')) : [];
+    var hits = mt.filter(function(t, i){ return tokHitAt(mt, i, units(whole)); }).length;
+    if (!(w && w.c && w.c.holes.length !== 9 && hits === mt.length && hits >= 2)) {
+      var nines = all.filter(function(c){ return c.holes.length === 9; });
+      var a = bestCourse(nines, parts[0], parts[1]);
+      if (a && a.c) {
+        var b = bestCourse(nines.filter(function(c){ return c.id !== a.c.id; }), parts[1], parts[0]);
+        if (b && b.c) return { list:[a.c, b.c] };
+      }
+    }
+  }
+  if (w && w.c) return { list:[w.c] };
+  if (w && w.amb) return { amb:w.amb };
+  return null;
+}
+function handleHomeText(text){
+  var said = String(text).trim(), n = norm(said), out;
+  if (!n) return null;
+  if (/^(start|begin|starten|beginnen)( (de|the))?( (ronde|round))?$/.test(n)) {
+    if (sel.length) { hheard = { said:'', msg:'', ok:true }; startRound(); return { ok:true, msg:'Ronde gestart', started:true }; }
+    out = { ok:false, msg:'Kies eerst een baan.' };
+  } else {
+    var res = pickCourses(said);
+    if (res && res.list) {
+      sel = res.list.map(function(c){ return c.id; });
+      var hs = res.list.reduce(function(s,c){ return s + c.holes.length; }, 0);
+      out = { ok:true, msg:res.list.map(function(c){ return c.name; }).join(' + ') + ' gekozen, ' + hs + ' holes. Zeg "start ronde" of tik op Start.' };
+    } else if (res && res.amb) {
+      var names = res.amb.slice(0, 6).map(function(c){ return c.name; });
+      out = { ok:false, msg:'Meerdere banen passen: ' + names.join(', ') + (res.amb.length > 6 ? ' en meer' : '') + '. Zeg de naam preciezer.' };
+    } else out = { ok:false, msg:'Geen baan gevonden. Zeg de naam van de baan, bijvoorbeeld "' + ((courses()[0] || {}).name || 'De Zaanse') + '".' };
+  }
+  hheard = { said:said, msg:out.msg, ok:out.ok };
+  if (view.name === 'home') render();
+  return out;
+}
+function homeHeardHTML(){
+  var h = '';
+  if (hheard.said) h += '<div class="said">“' + esc(hheard.said) + '”</div>';
+  if (hheard.msg) h += '<div class="' + (hheard.ok ? 'ok' : 'bad') + '">' + esc(hheard.msg) + '</div>';
+  return h;
+}
+function homeVoiceHTML(){
+  if (!dict || micOff) return hheard.msg ? '<div class="heard" id="heard" aria-live="polite">' + homeHeardHTML() + '</div>' : '';
+  var on = micState !== 'idle';
+  return '<button class="mic sm' + (on ? ' on' : '') + '" data-act="mic" aria-pressed="' + on + '">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>' +
+    '<span>' + (micState === 'listening' ? 'Luistert. Zeg de naam van de baan' : on ? 'Even geduld' : 'Kies de baan met je stem') + '</span></button>' +
+    '<div class="heard" id="heard" aria-live="polite">' + homeHeardHTML() + '</div>';
+}
+function updateHomeVoice(){ var v = $('#hvoice'); if (v) v.innerHTML = homeVoiceHTML(); }
 
 /* ---------- sfeerbeelden: getekende illustraties, geen afbeelding van de echte baan of hole ---------- */
 function hsh(s){ var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
@@ -674,7 +785,7 @@ function vHome(){
   var bc = [c1, c2].filter(Boolean);
   h += bc.length ? banner(bc.map(function(c){ return c.name; }).join(' + '), bc.map(function(c){ return c.name; }).join(' + '), bc.reduce(function(s,c){ return s + c.holes.length; }, 0) + ' holes · par ' + bc.reduce(function(s,c){ return s + parOf(c.holes); }, 0))
     : banner('golfscore', 'Golfscore', 'Kies een baan en start je ronde');
-  h += '<section class="sec"><h2>Nieuwe ronde</h2>' +
+  h += '<section class="sec"><h2>Nieuwe ronde</h2><div class="voice" id="hvoice">' + homeVoiceHTML() + '</div>' +
     '<label class="field" for="c1">Baan<span class="selrow">' + courseSelect('c1', all, sel[0], 'Kies een baan') +
     (c1 ? '<button class="edit" data-act="edit" data-id="' + esc(c1.id) + '">Wijzig</button>' : '') + '</span></label>';
   if (c1) h += '<div class="muted">' + c1.holes.length + ' holes · par ' + parOf(c1.holes) + (c1.example ? ' · voorbeeld, pas par en stroke index aan' : '') + '</div>';
@@ -1037,7 +1148,7 @@ function onField(ev){
   var t = ev.target; if (!t || !t.getAttribute) return;
   if (t.id === 'keep') { state.settings.keep = t.checked; persistLocal(); }
   else if (t.id === 'speak') { state.settings.speak = t.checked; persistLocal(); }
-  else if (t.id === 'c1') { sel = t.value ? [t.value] : []; if (ev.type === 'change') render(); }
+  else if (t.id === 'c1') { hheard = { said:'', msg:'', ok:true }; sel = t.value ? [t.value] : []; if (ev.type === 'change') render(); }
   else if (t.id === 'c2') { sel = t.value ? [sel[0], t.value] : [sel[0]]; if (ev.type === 'change') render(); }
   else if (t.id === 'cq') { cq = t.value; var q = norm(cq); Array.prototype.forEach.call(document.querySelectorAll('[data-cn]'), function(el){ el.hidden = !!q && el.getAttribute('data-cn').indexOf(q) < 0 && !el.querySelector('[aria-pressed="true"]'); }); }
   else if (t.id === 'slim') { statLim = +t.value; if (ev.type === 'change') render(); }
@@ -1132,7 +1243,7 @@ function makeTts(){
 }
 dict = makeDict(); dictKnown = true; tts = makeTts();
 if (dict) {
-  dict.onState(function(e){ micState = e.state; updateVoice(); });
+  dict.onState(function(e){ micState = e.state; updateVoice(); updateHomeVoice(); });
   dict.onPartial(function(e){ var el = $('#heard'); if (el && e.text) el.innerHTML = '<div class="said">' + esc(e.text) + '…</div>'; });
   dict.onFinal(onFinal);
 }
