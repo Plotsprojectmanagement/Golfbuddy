@@ -838,6 +838,7 @@ function vHome(){
     h += '</div></section>';
   }
   if (done.length) h += '<button class="btn wide" data-act="stats">Alle rondes en statistieken' + (done.length > 5 ? ' (' + done.length + ')' : '') + '</button>';
+  h += '<section class="sec"><h2>Swinganalyse</h2><p class="muted" style="margin:0">Film je swing, teken lijnen, speel af in slow motion en vergelijk met een andere swing.</p><a class="btn wide" href="/swing">Open swinganalyse</a></section>';
   h += '<section class="sec"><h2>Stembediening</h2>' +
     '<label class="check" for="keep"><input type="checkbox" id="keep"' + (state.settings.keep ? ' checked' : '') + '><span>Blijf luisteren na elke score<br><span class="muted">Uit: de microfoon stopt zodra de hole is ingevuld.</span></span></label>' +
     (tts ? '<label class="check" for="speak"><input type="checkbox" id="speak"' + (state.settings.speak ? ' checked' : '') + '><span>Lees de verwerkte score hardop voor</span></label>' : '') +
