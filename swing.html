@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swinganalyse · Golfscore</title>
+<meta name="description" content="Swinganalyse: film je golfswing, vergelijk hem naast een andere swing, teken lijnen en speel af in slow motion.">
+<meta name="theme-color" content="#1E6B43">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout-idee: de video's krijgen alle ruimte; de afspeelknoppen staan vast onderaan, binnen duimbereik. */
+:root{
+  --bg:#F2F4EF; --surface:#FFFFFF; --ink:#14231B; --muted:#56655C; --line:#D3DAD0;
+  --accent:#1E6B43; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF; --alert:#B3261E;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0E1512; --surface:#17211C; --ink:#EAF0EA; --muted:#9DABA2; --line:#2C3B33;
+    --accent:#5FC48A; --accent-ink:#08130D; --accent-soft:#1D3528; --alert:#FF8F80;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto;padding:12px 16px 4px}
+.brand{font-family:var(--display);font-weight:700;font-size:22px;letter-spacing:.02em;text-transform:uppercase;color:var(--accent)}
+.top a{margin-left:auto;color:var(--accent);font-weight:600;text-decoration:none;padding:10px 0}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 210px;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--display);font-weight:600;font-size:20px;letter-spacing:.03em;text-transform:uppercase;margin:0}
+.muted{color:var(--muted);font-size:15px;margin:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{flex:1;border:0;background:none;min-height:44px;padding:8px 10px;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.stage{display:grid;grid-template-columns:1fr;gap:10px}
+.stage.two{grid-template-columns:1fr 1fr}
+.slot{display:flex;flex-direction:column;gap:6px;min-width:0}
+.slot h2{font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:.03em;text-transform:uppercase;margin:0}
+.frame{display:flex;justify-content:center;background:#0B0F0D;border-radius:12px;overflow:hidden;min-height:200px}
+.vw{position:relative;display:inline-block;line-height:0;align-self:center}
+.vw video{display:block;max-width:100%;max-height:58vh;max-height:max(240px,calc(100dvh - 400px))}
+.loaded .intro{display:none}
+.vw canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.drawing .vw canvas{pointer-events:auto;touch-action:none;cursor:crosshair}
+.empty{display:flex;flex-direction:column;gap:8px;align-items:stretch;justify-content:center;padding:16px;width:100%;color:#C9D3CC;font-size:15px;line-height:1.35;text-align:center}
+.pick{display:flex;align-items:center;justify-content:center;border-radius:10px;min-height:48px;padding:10px 12px;font-weight:600;font-size:16px;background:#fff;color:#14231B;cursor:pointer;text-align:center}
+.pick.pri{background:#2E8B57;color:#fff}
+.pick input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pick:focus-within{outline:3px solid #fff;outline-offset:2px}
+.scrub{display:flex;align-items:center;gap:8px}
+.scrub input{flex:1;min-width:0;accent-color:var(--accent);height:32px}
+.scrub span{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted);min-width:42px;text-align:right}
+.mini{display:flex;gap:6px;flex-wrap:wrap}
+.mini button,.mini label{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px;font-weight:600;font-size:14px;min-height:40px;display:flex;align-items:center;cursor:pointer;position:relative}
+.mini label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));z-index:5}
+.dock-in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.ctl{display:flex;gap:6px;align-items:center}
+.ctl button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:48px;font-weight:600;padding:6px 4px}
+.ctl button.play{flex:1.6;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.ctl button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.lbl{font-size:13px;color:var(--muted);min-width:56px}
+.sw{flex:0 0 40px!important;min-height:40px!important;border-radius:50%!important;padding:0!important}
+.sw[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top"><span class="brand">Swinganalyse</span><a href="/score">‹ Scorekaart</a></header>
+<main class="wrap" id="app">
+  <p class="muted intro">Film je swing of kies een video, teken lijnen en speel af in slow motion. Zet er een tweede swing naast om te vergelijken. Video's blijven op dit toestel en worden niet bewaard als je de pagina sluit.</p>
+  <div class="seg" role="group" aria-label="Weergave">
+    <button data-mode="one" aria-pressed="true">Eén video</button>
+    <button data-mode="two" aria-pressed="false">Naast elkaar vergelijken</button>
+  </div>
+  <div class="stage" id="stage">
+    <section class="slot" data-slot="0" aria-label="Mijn swing"></section>
+    <section class="slot" data-slot="1" aria-label="Vergelijking" hidden></section>
+  </div>
+  <p class="muted intro" id="tip">Tip: film van opzij langs de doellijn of recht van voren, met de telefoon stil op heuphoogte. Vergelijk met een video die vanuit dezelfde hoek is gefilmd.</p>
+</main>
+<div class="dock"><div class="dock-in">
+  <div class="ctl" role="group" aria-label="Afspelen">
+    <button data-act="start" aria-label="Naar startpunt">⏮</button>
+    <button data-act="back" aria-label="Eén beeld terug">−1</button>
+    <button data-act="play" class="play" id="play">Afspelen</button>
+    <button data-act="fwd" aria-label="Eén beeld verder">+1</button>
+  </div>
+  <div class="ctl" role="group" aria-label="Snelheid">
+    <span class="lbl">Snelheid</span>
+    <button data-rate="1" aria-pressed="false">1×</button>
+    <button data-rate="0.5" aria-pressed="false">½</button>
+    <button data-rate="0.25" aria-pressed="true">¼</button>
+    <button data-rate="0.125" aria-pressed="false">⅛</button>
+  </div>
+  <div class="ctl" role="group" aria-label="Tekenen">
+    <span class="lbl">Tekenen</span>
+    <button data-tool="line" aria-pressed="false">Lijn</button>
+    <button data-tool="circle" aria-pressed="false">Cirkel</button>
+    <button class="sw" data-color="#FFE14A" style="background:#FFE14A" aria-label="Geel" aria-pressed="true"></button>
+    <button class="sw" data-color="#FF4B3E" style="background:#FF4B3E" aria-label="Rood" aria-pressed="false"></button>
+    <button class="sw" data-color="#FFFFFF" style="background:#FFFFFF" aria-label="Wit" aria-pressed="false"></button>
+    <button data-act="undo" aria-label="Laatste lijn weghalen">↶</button>
+    <button data-act="clear">Wis</button>
+  </div>
+</div></div>
+
+<script>
+"use strict";
+var NAMES = ['Mijn swing', 'Vergelijking'];
+var slots = [{ url:null, sync:0, shapes:[] }, { url:null, sync:0, shapes:[] }];
+var mode = 'one', rate = 0.25, tool = null, color = '#FFE14A', last = 0, FRAME = 1 / 30;
+function $(s, r){ return (r || document).querySelector(s); }
+function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function slotEl(i){ return $('.slot[data-slot="' + i + '"]'); }
+function vid(i){ return $('video', slotEl(i)); }
+function active(){ return slots.map(function(s, i){ return s.url && (mode === 'two' || i === 0) ? i : -1; }).filter(function(i){ return i >= 0; }); }
+function fmt(t){ t = Math.max(0, t || 0); var m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); }
+
+function renderSlot(i){
+  var s = slots[i], el = slotEl(i), h = '<h2>' + NAMES[i] + '</h2>';
+  if (!s.url) {
+    h += '<div class="frame"><div class="empty">' +
+      (i === 0 ? 'Film je swing of kies een video van je toestel.' : 'Kies een video om naast je eigen swing te zetten, bijvoorbeeld een swing van een pro die je op je toestel hebt opgeslagen.') +
+      (i === 0 ? '<label class="pick pri">Film mijn swing<input type="file" accept="video/*" capture="environment" data-file="' + i + '"></label>' : '') +
+      '<label class="pick' + (i === 1 ? ' pri' : '') + '">Kies een video<input type="file" accept="video/*" data-file="' + i + '"></label>' +
+      '</div></div>';
+  } else {
+    h += '<div class="frame"><div class="vw"><video playsinline webkit-playsinline muted preload="auto" src="' + s.url + '"></video><canvas aria-label="Tekenlaag ' + NAMES[i] + '"></canvas></div></div>' +
+      '<div class="scrub"><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Positie in ' + NAMES[i] + '" data-scrub="' + i + '"><span data-time="' + i + '">0:00.00</span></div>' +
+      '<div class="mini"><button data-sync="' + i + '">Startpunt hier</button>' +
+      (i === 0 ? '<label>Opnieuw filmen<input type="file" accept="video/*" capture="environment" data-file="' + i + '"></label>' : '') +
+      '<label>Andere video<input type="file" accept="video/*" data-file="' + i + '"></label></div>';
+  }
+  el.innerHTML = h;
+  document.body.classList.toggle('loaded', slots.some(function(x){ return x.url; }));
+  if (s.url) wire(i);
+}
+function wire(i){
+  var v = vid(i), s = slots[i];
+  v.playbackRate = rate; v.defaultPlaybackRate = rate;
+  v.addEventListener('loadedmetadata', function(){ fit(i); v.currentTime = 0.001; });
+  v.addEventListener('loadeddata', function(){ fit(i); });
+  v.addEventListener('timeupdate', function(){ tick(i); });
+  v.addEventListener('seeked', function(){ tick(i); });
+  v.addEventListener('ended', function(){ pauseAll(); });
+  v.addEventListener('error', function(){
+    $('.frame', slotEl(i)).innerHTML = '<div class="empty">Deze video kan hier niet worden afgespeeld. Probeer een andere video (MP4 of MOV werkt het best).<label class="pick">Kies een video<input type="file" accept="video/*" data-file="' + i + '"></label></div>';
+    URL.revokeObjectURL(s.url); s.url = null;
+  });
+  if (window.ResizeObserver) new ResizeObserver(function(){ fit(i); }).observe(v);
+  var c = $('canvas', slotEl(i));
+  c.addEventListener('pointerdown', function(ev){ down(i, ev); });
+  c.addEventListener('pointermove', function(ev){ move(i, ev); });
+  c.addEventListener('pointerup', function(ev){ up(i, ev); });
+  c.addEventListener('pointercancel', function(){ draft = null; draw(i); });
+}
+function tick(i){
+  var v = vid(i); if (!v) return;
+  var r = $('[data-scrub="' + i + '"]'), t = $('[data-time="' + i + '"]');
+  if (r && v.duration && document.activeElement !== r) r.value = v.currentTime / v.duration;
+  if (t) t.textContent = fmt(v.currentTime);
+}
+/* video's die nog lopen, vloeiend bijwerken */
+function loop(){ active().forEach(tick); if (playing()) requestAnimationFrame(loop); }
+function playing(){ return active().some(function(i){ var v = vid(i); return v && !v.paused && !v.ended; }); }
+function setPlayLabel(){ $('#play').textContent = playing() ? 'Pauze' : 'Afspelen'; }
+function pauseAll(){ [0, 1].forEach(function(i){ var v = vid(i); if (v) v.pause(); }); setPlayLabel(); }
+function playAll(){
+  var a = active(); if (!a.length) return;
+  a.forEach(function(i){ var v = vid(i); if (v.ended || v.duration && v.currentTime >= v.duration - 0.02) v.currentTime = slots[i].sync; v.playbackRate = rate; });
+  Promise.all(a.map(function(i){ return vid(i).play(); })).then(function(){ setPlayLabel(); requestAnimationFrame(loop); }).catch(function(){ setPlayLabel(); });
+}
+function step(d){ pauseAll(); active().forEach(function(i){ var v = vid(i); v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + d)); }); }
+
+/* ---------- tekenen: vormen in verhouding tot de video, zodat ze meeschalen ---------- */
+var draft = null;
+function fit(i){
+  var v = vid(i), c = $('canvas', slotEl(i)); if (!v || !c) return;
+  var dpr = window.devicePixelRatio || 1, w = Math.round(v.clientWidth * dpr), h = Math.round(v.clientHeight * dpr);
+  if (w && h && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
+  draw(i);
+}
+function draw(i){
+  var c = $('canvas', slotEl(i)); if (!c) return;
+  var g = c.getContext('2d'), w = c.width, h = c.height, dpr = window.devicePixelRatio || 1;
+  g.clearRect(0, 0, w, h);
+  var list = slots[i].shapes.slice(); if (draft && draft.i === i) list.push(draft.s);
+  list.forEach(function(s){
+    g.lineWidth = 3 * dpr; g.lineCap = 'round'; g.strokeStyle = s.c;
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 3 * dpr;
+    g.beginPath();
+    if (s.k === 'line') { g.moveTo(s.x1 * w, s.y1 * h); g.lineTo(s.x2 * w, s.y2 * h); }
+    else { var dx = (s.x2 - s.x1) * w, dy = (s.y2 - s.y1) * h; g.arc(s.x1 * w, s.y1 * h, Math.max(2, Math.sqrt(dx * dx + dy * dy)), 0, Math.PI * 2); }
+    g.stroke();
+  });
+}
+function pos(c, ev){ var r = c.getBoundingClientRect(); return { x:Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), y:Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)) }; }
+function down(i, ev){ if (!tool) return; ev.preventDefault(); var c = ev.currentTarget, p = pos(c, ev); try { c.setPointerCapture(ev.pointerId); } catch (e) {} draft = { i:i, s:{ k:tool, c:color, x1:p.x, y1:p.y, x2:p.x, y2:p.y } }; last = i; }
+function move(i, ev){ if (!draft || draft.i !== i) return; var p = pos(ev.currentTarget, ev); draft.s.x2 = p.x; draft.s.y2 = p.y; draw(i); }
+function up(i, ev){
+  if (!draft || draft.i !== i) return;
+  var s = draft.s, c = ev.currentTarget, dx = (s.x2 - s.x1) * c.clientWidth, dy = (s.y2 - s.y1) * c.clientHeight;
+  if (dx * dx + dy * dy > 36) slots[i].shapes.push(s);   // een tik zonder slepen tekent niets
+  draft = null; draw(i);
+}
+
+/* ---------- bediening ---------- */
+function press(sel, attr, val){ $$(sel).forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(val))); }); }
+function setMode(m){
+  mode = m; pauseAll();
+  $('#stage').classList.toggle('two', m === 'two'); slotEl(1).hidden = m !== 'two';
+  press('[data-mode]', 'data-mode', m);
+  [0, 1].forEach(fit);
+}
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-mode')) setMode(b.getAttribute('data-mode'));
+  else if (b.hasAttribute('data-rate')) { rate = +b.getAttribute('data-rate'); press('[data-rate]', 'data-rate', rate); [0, 1].forEach(function(i){ var v = vid(i); if (v) v.playbackRate = rate; }); }
+  else if (b.hasAttribute('data-tool')) { var t = b.getAttribute('data-tool'); tool = tool === t ? null : t; press('[data-tool]', 'data-tool', tool); document.body.classList.toggle('drawing', !!tool); if (tool) pauseAll(); }
+  else if (b.hasAttribute('data-color')) { color = b.getAttribute('data-color'); press('[data-color]', 'data-color', color); }
+  else if (b.hasAttribute('data-sync')) { var i = +b.getAttribute('data-sync'); slots[i].sync = vid(i).currentTime; b.textContent = 'Startpunt: ' + fmt(slots[i].sync); }
+  else {
+    var a = b.getAttribute('data-act');
+    if (a === 'play') { if (playing()) pauseAll(); else playAll(); }
+    else if (a === 'back') step(-FRAME);
+    else if (a === 'fwd') step(FRAME);
+    else if (a === 'start') { pauseAll(); active().forEach(function(i){ vid(i).currentTime = slots[i].sync; }); }
+    else if (a === 'undo') { var k = slots[last].shapes.length ? last : slots[1 - last].shapes.length ? 1 - last : -1; if (k >= 0) { slots[k].shapes.pop(); draw(k); } }
+    else if (a === 'clear') [0, 1].forEach(function(i){ slots[i].shapes = []; draw(i); });
+  }
+});
+document.addEventListener('input', function(ev){
+  var t = ev.target;
+  if (t.hasAttribute('data-scrub')) { var i = +t.getAttribute('data-scrub'), v = vid(i); pauseAll(); if (v && v.duration) v.currentTime = +t.value * v.duration; }
+});
+document.addEventListener('change', function(ev){
+  var t = ev.target; if (!t.hasAttribute || !t.hasAttribute('data-file')) return;
+  var f = t.files && t.files[0], i = +t.getAttribute('data-file'); if (!f) return;
+  pauseAll();
+  if (slots[i].url) URL.revokeObjectURL(slots[i].url);
+  slots[i] = { url:URL.createObjectURL(f), sync:0, shapes:[] };
+  renderSlot(i);
+});
+window.addEventListener('resize', function(){ [0, 1].forEach(fit); });
+renderSlot(0); renderSlot(1);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function(){});
+</script>
+</body>
+</html>
