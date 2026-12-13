@@ -4,7 +4,8 @@
   "trailingSlash": false,
   "functions": {
     "api/chat.js": {
-      "includeFiles": "api/system-prompt.txt"
+      "includeFiles": "api/system-prompt.txt",
+      "maxDuration": 60
     }
   }
 }
