@@ -165,7 +165,7 @@ tr.tap{cursor:pointer}
 .logocap b{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
 .logocap span{font-size:15px;color:var(--muted)}
 .bancap{position:absolute;left:14px;right:14px;bottom:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:1px}
-.bancap b{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.bancap b{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .bancap span{font-size:14px}
 table.rt td:first-child,table.rt th:first-child{text-align:left;padding-left:12px}
 table.rt .muted{font-size:13px}
@@ -962,6 +962,7 @@ function vStats(){
   }).join('') + '</tbody></table></div><p class="muted" style="margin:0">Tik op een ronde voor de scorekaart. Score en putts zijn het totaal van de ingevulde holes.</p></section>';
   return h + impBtn;
 }
+function whole(s){ return Array.from(String(s)).filter(function(c){ return !(c.length === 1 && c >= '\uD800' && c <= '\uDFFF'); }).join(''); }
 function withText(r){ return r.players.length > 1 ? ' · met ' + r.players.slice(1).map(function(p){ return esc(p.name); }).join(', ') : ''; }
 function fmtDate(ms){ try { return new Date(ms).toLocaleDateString('nl-NL', { weekday:'short', day:'numeric', month:'short', year:'numeric' }); } catch (e) { return ''; } }
 function slagMee(n){ return n ? n + (n === 1 ? ' slag mee' : ' slagen mee') : ''; }
@@ -1042,7 +1043,7 @@ function cardText(r){
     }
     L.push((multi ? p.name + ': ' : '') + bits.join(', '));
   });
-  var names = r.players.map(function(p){ return multi ? p.name.slice(0, 5) : 'Score'; });
+  var names = r.players.map(function(p){ return multi ? Array.from(p.name).slice(0, 5).join('') : 'Score'; });
   var w = names.map(function(nm){ return Math.max(nm.length, 2) + 2; });
   var row = function(a, b, cells){ return pad(a, 4) + pad(b, 5) + cells.map(function(c, k){ return pad(c, w[k]); }).join(''); };
   var sumRow = function(label, from, to){
@@ -1059,7 +1060,7 @@ function cardText(r){
   return L.join('\n');
 }
 function shareHTML(r){
-  return '<a class="btn wide share" href="https://wa.me/?text=' + encodeURIComponent(cardText(r)) + '" target="_blank" rel="noopener">Deel scorekaart via WhatsApp</a>' +
+  return '<a class="btn wide share" href="https://wa.me/?text=' + encodeURIComponent(whole(cardText(r))) + '" target="_blank" rel="noopener">Deel scorekaart via WhatsApp</a>' +
     '<button class="btn wide" data-act="copycard" data-id="' + esc(r.id) + '">' + (copied === r.id ? 'Gekopieerd' : 'Kopieer scorekaart als tekst') + '</button>';
 }
 var copied = null, lastDone = null;
@@ -1147,14 +1148,19 @@ function vCourse(){
    Bestand: { "app":"golfscore", "version":1, "source":"golfshot", "rounds":[ ronde, ... ] } met per ronde dezelfde velden als een ronde in deze app:
    { id, courseName, date (ms of JJJJ-MM-DD), holes:[{ par, si }], players:[{ name, hi, tee, ph, scores, putts, fw }] }.
    Alles wordt opnieuw opgebouwd en gecontroleerd; wat niet klopt wordt leeg gelaten of de ronde wordt overgeslagen. */
-var IMP_MAX = 5e6, imp = null, impMsg = null;
+var IMP_MAX = 5e6, imp = null, impMsg = null, impArmed = 0;
 function hasOwn(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
 function impInt(v, lo, hi){ return typeof v === 'number' && v % 1 === 0 && v >= lo && v <= hi ? v : null; }
-function impStr(v, max){ return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''; }
+function impStr(v, max){
+  if (typeof v !== 'string') return '';
+  v = v.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(v).filter(function(c){ return !(c.length === 1 && c >= '\uD800' && c <= '\uDFFF'); }).slice(0, max).join('').trim();   // per teken, zodat een emoji niet doormidden gaat
+}
 function impDate(v){
   var t = NaN, m;
   if (typeof v === 'number') t = v;
-  else if (typeof v === 'string') { m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); t = m ? new Date(+m[1], +m[2] - 1, +m[3], 12).getTime() : Date.parse(v); }
+  else if (typeof v === 'string' && (m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/))) { var d = new Date(+m[1], +m[2] - 1, +m[3], 12); if (d.getMonth() === +m[2] - 1 && d.getDate() === +m[3]) t = d.getTime(); }   // 31 februari bestaat niet
+  else if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) t = Date.parse(v);
   return t >= 631152000000 && t <= Date.now() + 864e5 ? Math.round(t) : null;   // vanaf 1990 en niet in de toekomst
 }
 function impHash(s){ var a = 2166136261, b = 5381, i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
@@ -1184,90 +1190,127 @@ function impRound(raw, src){
     return p;
   });
   if (!players[0].scores.some(function(v){ return v != null; })) return 'geen scores';
-  var r = { id:'', courseName:impStr(raw.courseName, 80) || 'Onbekende baan', holes:holes, date:date, players:players, cur:0, sel:0, finished:true, src:impLabel(raw.src) || src || 'import' };
-  var own = typeof raw.id === 'string' || typeof raw.id === 'number' ? String(raw.id).replace(/[^A-Za-z0-9-]/g, '').slice(0, 48) : '';
+  var r = { id:'', courseName:impStr(raw.courseName, 60) || 'Onbekende baan', holes:holes, date:date, players:players, cur:0, sel:0, finished:true, src:impLabel(raw.src) || src || 'import' };
+  var rawId = typeof raw.id === 'string' || typeof raw.id === 'number' ? String(raw.id) : '', own = rawId.replace(/[^A-Za-z0-9-]/g, '').slice(0, 48);
+  if (own && own !== rawId) own = own.slice(0, 34) + '-' + impHash(rawId);   // opgeschoond: dan een kenmerk van het echte id erbij
   r.id = 'i-' + (own || 'h' + impHash(impSig(r) + '|' + r.courseName));
   return r;
 }
+/* lijkt een ronde uit het bestand op een ronde die je zelf hebt bijgehouden: zelfde dag, zelfde aantal holes
+   en op minstens 8 van de 10 holes waar beide een score hebben dezelfde score */
+function impDay(r){ var d = new Date(r.date); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '|' + r.holes.length; }
+function impAlike(a, b){
+  var x = a.players[0].scores, y = b.players[0].scores, both = 0, same = 0, i;
+  for (i = 0; i < x.length; i++) if (typeof x[i] === 'number' && typeof y[i] === 'number') { both++; if (x[i] === y[i]) same++; }
+  return both >= Math.ceil(x.length / 2) && same >= both * 0.8;
+}
 /* leest de tekst van een bestand: welke rondes zijn nieuw, welke staan er al in, welke zijn niet bruikbaar */
 function impRead(text, name){
-  var out = { name:impStr(name, 60) || 'bestand', add:[], dup:0, bad:{}, badN:0, err:'' }, data;
-  try { data = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e) { out.err = 'Dit bestand is niet te lezen. Kies het importbestand; de naam eindigt op .json.'; return out; }
-  if (data && data.tool === 'golfshot-export') { out.err = 'Dit is het ruwe bestand uit Golfshot. Dat moet eerst worden omgezet; kies daarna het omgezette importbestand.'; return out; }
+  var out = { name:impStr(name, 60) || 'bestand', add:[], maybe:[], dup:0, twice:0, gone:0, bad:{}, badN:0, err:'' }, data;
+  text = String(text).replace(/^﻿/, '');
+  if (!text.trim()) { out.err = 'Dit bestand is leeg.'; return out; }
+  try { data = JSON.parse(text); } catch (e) { out.err = 'Dit bestand is niet te lezen. Misschien is het niet helemaal gedownload, of is het een ander soort bestand. Kies het bestand met je omgezette rondes (golfscore-import.json).'; return out; }
+  if (data && data.tool === 'golfshot-export') { out.err = 'Dit is het bestand zoals het uit Golfshot komt (golfshot-rondes.json). Dat moet eerst worden omgezet; kies daarna het omgezette bestand (golfscore-import.json).'; return out; }
   var list = Array.isArray(data) ? data : data && typeof data === 'object' && Array.isArray(data.rounds) ? data.rounds : null;
   if (!list || !list.length) { out.err = 'In dit bestand staan geen rondes.'; return out; }
   if (list.length > 3000) { out.err = 'In dit bestand staan te veel rondes om in één keer te importeren.'; return out; }
-  var src = impLabel(Array.isArray(data) ? '' : data.source), ids = {}, sigs = {};
-  live(state.rounds).forEach(function(r){ if (r.holes && r.players && r.players[0]) sigs[impSig(r)] = 1; });
+  var src = impLabel(Array.isArray(data) ? '' : data.source), ids = {}, sigs = {}, have = {}, goneSig = {}, own = {};
+  Object.keys(state.rounds).forEach(function(k){
+    var r = state.rounds[k]; if (!r || !r.holes || !r.players || !r.players[0]) return;
+    if (r.deleted) { if (r.src) goneSig[impSig(r)] = 1; return; }   // een geïmporteerde ronde die je zelf hebt verwijderd komt niet vanzelf terug
+    have[impSig(r)] = 1;
+    if (!r.src) (own[impDay(r)] = own[impDay(r)] || []).push(r);
+  });
   list.forEach(function(raw){
     var r = impRound(raw, src);
     if (typeof r === 'string') { out.bad[r] = (out.bad[r] || 0) + 1; out.badN++; return; }
-    var sig = impSig(r), have = hasOwn(state.rounds, r.id) && state.rounds[r.id] && !state.rounds[r.id].deleted;
-    if (have || hasOwn(ids, r.id) || hasOwn(sigs, sig)) { out.dup++; return; }
-    ids[r.id] = 1; sigs[sig] = 1; out.add.push(r);
+    var sig = impSig(r), old = hasOwn(state.rounds, r.id) ? state.rounds[r.id] : null;
+    if (hasOwn(ids, r.id) || hasOwn(sigs, sig)) { out.twice++; return; }
+    ids[r.id] = 1; sigs[sig] = 1;
+    if (old && !old.deleted || hasOwn(have, sig)) { out.dup++; return; }
+    if (old && old.deleted && old.src || hasOwn(goneSig, sig)) { out.gone++; return; }
+    if ((own[impDay(r)] || []).some(function(o){ return impAlike(r, o); })) { out.maybe.push(r); return; }
+    out.add.push(r);
   });
-  out.add.sort(function(a, b){ return b.date - a.date; });
+  var byDate = function(a, b){ return b.date - a.date; };
+  out.add.sort(byDate); out.maybe.sort(byDate);
   return out;
 }
 function impFile(f){
   if (!f) return;
   impMsg = null; view.confirm = false;
-  var fail = function(msg){ imp = { name:impStr(f.name, 60) || 'bestand', add:[], dup:0, bad:{}, badN:0, err:msg }; if (view.name === 'import') render(); };
+  var fail = function(msg){ imp = { name:impStr(f.name, 60) || 'bestand', add:[], maybe:[], dup:0, twice:0, gone:0, bad:{}, badN:0, err:msg }; if (view.name === 'import') { render(); impFocus(); } };
   if (f.size > IMP_MAX) { fail('Dit bestand is te groot om te importeren.'); return; }
   var fr = new FileReader();
-  fr.onload = function(){ imp = impRead(String(fr.result || ''), f.name); if (view.name === 'import') render(); };
+  fr.onload = function(){ imp = impRead(String(fr.result || ''), f.name); if (view.name === 'import') { render(); impFocus(); } };
   fr.onerror = function(){ fail('Het bestand kon niet worden gelezen. Probeer het opnieuw.'); };
   fr.readAsText(f);
 }
+/* na het opnieuw opbouwen van het scherm: zet de focus op het nieuwe bericht, zodat een schermlezer het voorleest */
+function impFocus(){ var el = document.querySelector('[data-impfocus]'); if (el) el.focus(); }
+function impList(){ return imp ? (imp.all ? imp.add.concat(imp.maybe) : imp.add) : []; }
 /* zet de nieuwe rondes erbij; lukt het bewaren op het toestel niet, dan wordt alles teruggedraaid */
 function impApply(){
-  if (!imp || !imp.add.length) return;
-  var now = Date.now(), old = {}, n = imp.add.length;
-  imp.add.forEach(function(r){ old[r.id] = hasOwn(state.rounds, r.id) ? state.rounds[r.id] : null; r.updatedAt = now; state.rounds[r.id] = r; });
+  var list = impList(); if (!list.length) return;
+  var now = Date.now(), old = {}, n = list.length;
+  list.forEach(function(r){ old[r.id] = hasOwn(state.rounds, r.id) ? state.rounds[r.id] : null; r.updatedAt = now; state.rounds[r.id] = r; });
   var ok = true;
   try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) { ok = false; }
   if (!ok) {
-    imp.add.forEach(function(r){ if (old[r.id]) state.rounds[r.id] = old[r.id]; else delete state.rounds[r.id]; });
+    list.forEach(function(r){ if (old[r.id]) state.rounds[r.id] = old[r.id]; else delete state.rounds[r.id]; });
     impMsg = { ok:false, text:'Importeren is niet gelukt: de rondes konden niet op dit toestel worden bewaard. Er is niets toegevoegd.' };
   } else {
-    imp.add.forEach(function(r){ push('rounds', r); });
+    list.forEach(function(r){ push('rounds', r); });
     impMsg = { ok:true, text:n + (n === 1 ? ' ronde' : ' rondes') + ' geïmporteerd. ' + (n === 1 ? 'Hij telt' : 'Ze tellen') + ' nu mee in je statistieken.' };
     imp = null;
   }
-  render(); window.scrollTo(0, 0);
+  render(); window.scrollTo(0, 0); impFocus();
 }
 function impCount(){ return live(state.rounds).filter(function(r){ return r.src; }).length; }
+/* haalt alle geïmporteerde rondes weg, ook de rondes die je er eerder los uit had verwijderd; daarna kan hetzelfde bestand opnieuw worden geïmporteerd */
 function impDelete(){
-  var now = Date.now(), n = 0;
-  live(state.rounds).forEach(function(r){ if (r.src) { r.deleted = true; r.updatedAt = now; n++; push('rounds', r); } });
-  persistLocal();
-  impMsg = { ok:true, text:n + (n === 1 ? ' geïmporteerde ronde' : ' geïmporteerde rondes') + ' verwijderd.' };
-  view.confirm = false; render(); window.scrollTo(0, 0);
+  var keep = {}, n = 0;
+  Object.keys(state.rounds).forEach(function(k){ var r = state.rounds[k]; if (r && r.src) { keep[k] = r; if (!r.deleted) n++; delete state.rounds[k]; } });
+  var ok = true;
+  try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) { ok = false; }
+  if (!ok) {
+    Object.keys(keep).forEach(function(k){ state.rounds[k] = keep[k]; });
+    impMsg = { ok:false, text:'Verwijderen is niet gelukt: de wijziging kon niet op dit toestel worden bewaard. Er is niets verwijderd.' };
+  } else impMsg = { ok:true, text:n + (n === 1 ? ' geïmporteerde ronde' : ' geïmporteerde rondes') + ' verwijderd.' };
+  imp = null; view.confirm = false; render(); window.scrollTo(0, 0); impFocus();
 }
 function srcName(s){ return s === 'golfshot' ? 'Golfshot' : ''; }
 function vImport(){
   var h = '<nav class="bar"><button class="link" data-act="stats">‹ Statistieken</button></nav><section class="sec"><h2>Rondes importeren</h2>' +
-    '<p class="muted" style="margin:0">Voeg rondes toe uit een importbestand, bijvoorbeeld je omgezette rondes uit Golfshot. Ze tellen daarna mee in je statistieken en staan alleen op dit toestel.</p>';
-  if (impMsg) h += '<div class="impmsg ' + (impMsg.ok ? 'ok' : 'bad') + '" role="status">' + esc(impMsg.text) + '</div>';
+    '<p class="muted" style="margin:0">Voeg rondes toe uit een bestand, bijvoorbeeld je omgezette rondes uit Golfshot (golfscore-import.json). Ze tellen daarna mee in je statistieken en staan alleen op dit toestel.</p>';
+  if (impMsg) h += '<div class="impmsg ' + (impMsg.ok ? 'ok' : 'bad') + '" tabindex="-1" data-impfocus>' + esc(impMsg.text) + '</div>';
   if (impMsg && impMsg.ok && !imp) h += '<button class="btn pri wide" data-act="stats">Bekijk je statistieken</button>';
-  h += '<input class="vhid" type="file" id="impfile" accept="application/json,.json,text/plain,.txt"><label class="btn ' + (imp || (impMsg && impMsg.ok) ? '' : 'pri ') + 'wide" for="impfile">' + (imp ? 'Kies een ander bestand' : 'Kies een importbestand') + '</label></section>';
-  if (imp && imp.err) h += '<section class="card sec"><h2>Niet gelukt</h2><div class="impmsg bad" role="alert">' + esc(imp.err) + '</div></section>';
+  h += '<input class="vhid" type="file" id="impfile"><label class="btn ' + (imp || (impMsg && impMsg.ok) ? '' : 'pri ') + 'wide" for="impfile">' + (imp ? 'Kies een ander bestand' : 'Kies het bestand') + '</label>' +
+    '<p class="muted" style="margin:0">Het bestand staat meestal bij je downloads. Kreeg je het in een bericht of e-mail, bewaar het dan eerst op dit toestel.</p></section>';
+  if (imp && imp.err) h += '<section class="card sec"><h2 tabindex="-1" data-impfocus>Niet gelukt</h2><div class="impmsg bad">' + esc(imp.err) + '</div></section>';
   else if (imp) {
-    var a = imp.add, n = a.length, bits = [];
-    if (imp.dup) bits.push(imp.dup + (imp.dup === 1 ? ' staat' : ' staan') + ' er al in');
-    if (imp.badN) bits.push(imp.badN + ' overgeslagen (' + Object.keys(imp.bad).map(function(k){ return esc(k) + (imp.bad[k] > 1 ? ' ' + imp.bad[k] + '×' : ''); }).join(', ') + ')');
-    h += '<section class="card sec" role="status"><h2>' + (n ? n + (n === 1 ? ' nieuwe ronde' : ' nieuwe rondes') : 'Geen nieuwe rondes') + '</h2>' +
-      '<div class="muted">In ' + esc(imp.name) + (n ? ' · van ' + esc(shortDate(a[n - 1].date)) + ' tot en met ' + esc(shortDate(a[0].date)) : '') + (bits.length ? ' · ' + bits.join(' · ') : '') + '</div>';
+    var a = impList(), n = a.length, m = imp.maybe.length, bits = [];
+    if (imp.dup) bits.push(imp.dup + (imp.dup === 1 ? ' staat' : ' staan') + ' al in de app');
+    if (imp.gone) bits.push(imp.gone + ' eerder door jou verwijderd');
+    if (imp.twice) bits.push(imp.twice + ' dubbel in het bestand');
+    if (imp.badN) bits.push(imp.badN + ' niet bruikbaar (' + Object.keys(imp.bad).map(function(k){ return esc(k) + (imp.bad[k] > 1 ? ' ' + imp.bad[k] + '×' : ''); }).join(', ') + ')');
+    var sorted = a.slice().sort(function(x, y){ return y.date - x.date; });
+    h += '<section class="card sec"><h2 tabindex="-1" data-impfocus>' + (n ? n + (n === 1 ? ' nieuwe ronde' : ' nieuwe rondes') : 'Geen nieuwe rondes') + '</h2>' +
+      '<div class="muted">In ' + esc(imp.name) + (n ? (shortDate(sorted[n - 1].date) === shortDate(sorted[0].date) ? ' · op ' + esc(shortDate(sorted[0].date)) : ' · van ' + esc(shortDate(sorted[n - 1].date)) + ' tot en met ' + esc(shortDate(sorted[0].date))) : '') + '</div>';
+    if (bits.length) h += '<div class="muted">Niet meegenomen: ' + bits.join(' · ') + '.</div>';
     if (n) {
       h += '<div>';
-      a.slice(0, 6).forEach(function(r){
+      sorted.slice(0, 6).forEach(function(r){
         var t = totals(r, r.players[0]);
         h += '<div class="hist"><span class="grow"><b>' + esc(r.courseName) + '</b><br><span class="muted">' + esc(fmtDate(r.date)) + ' · ' + t.played + ' van ' + r.holes.length + ' holes</span></span><span class="num">' + (t.played - t.picked ? t.strokes : '–') + '</span></div>';
       });
       h += '</div>';
       if (n > 6) h += '<p class="muted" style="margin:0">… en nog ' + (n - 6) + (n - 6 === 1 ? ' ronde.' : ' rondes.') + '</p>';
-      h += '<button class="btn pri wide" data-act="impdo">Importeer ' + n + (n === 1 ? ' ronde' : ' rondes') + '</button>';
     }
+    if (m) h += '<p class="muted" style="margin:0">' + (m === 1 ? '1 ronde lijkt' : m + ' rondes lijken') + ' op een ronde die je zelf al in de app hebt bijgehouden (zelfde dag, bijna dezelfde scores). ' +
+      (imp.all ? (m === 1 ? 'Die gaat nu ook mee.' : 'Die gaan nu ook mee.') : (m === 1 ? 'Die wordt overgeslagen, zodat hij niet dubbel telt.' : 'Die worden overgeslagen, zodat ze niet dubbel tellen.')) + '</p>' +
+      '<button class="btn wide" data-act="impall">' + (imp.all ? (m === 1 ? 'Sla die ronde toch over' : 'Sla die rondes toch over') : (m === 1 ? 'Neem die ronde toch mee' : 'Neem die rondes toch mee')) + '</button>';
+    if (n) h += '<button class="btn pri wide" data-act="impdo">Importeer ' + n + (n === 1 ? ' ronde' : ' rondes') + '</button>';
     h += '<button class="btn wide" data-act="impclear">Annuleren</button></section>';
   }
   var have = impCount();
@@ -1308,7 +1351,8 @@ document.addEventListener('click', function(ev){
   else if (a === 'import') { imp = null; impMsg = null; go({ name:'import' }); }
   else if (a === 'impdo') impApply();
   else if (a === 'impclear') { imp = null; impMsg = null; render(); }
-  else if (a === 'impdel') { if (!view.confirm) { view.confirm = true; render(); } else impDelete(); }
+  else if (a === 'impdel') { if (!view.confirm) { view.confirm = true; impArmed = Date.now(); render(); } else if (Date.now() - impArmed > 700) impDelete(); }
+  else if (a === 'impall') { if (imp) imp.all = !imp.all; render(); impFocus(); }
   else if (a === 'profile') openProfile();
   else if (a === 'saveprofile') saveProfile();
   else if (a === 'fav') { state.settings.fav = sel.slice(); persistLocal(); render(); }
