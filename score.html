@@ -61,6 +61,12 @@ h2{font-family:var(--display);font-weight:600;font-size:20px;letter-spacing:.03e
 .btn.wide{width:100%}
 a.btn{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;color:inherit}
 a.btn.share{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+label.btn{display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+.vhid{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.vhid:focus-visible + label{outline:3px solid var(--accent);outline-offset:2px}
+.impmsg{font-weight:600}
+.impmsg.ok{color:var(--accent)}
+.impmsg.bad{color:var(--alert)}
 .link{border:0;background:none;color:var(--accent);font-weight:600;padding:10px 0;min-height:44px}
 .field{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--muted)}
 .field input{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:46px;font-size:17px;width:100%}
@@ -354,7 +360,7 @@ function phLine(pl){
 }
 function knownFriends(){
   var m = {}, out = [];
-  rounds().slice().reverse().forEach(function(r){ r.players.slice(1).forEach(function(p){ if (p.name) m[p.name.toLowerCase()] = { name:p.name, hi:p.hi }; }); });
+  rounds().slice().reverse().forEach(function(r){ if (r.src) return; r.players.slice(1).forEach(function(p){ if (p.name) m[p.name.toLowerCase()] = { name:p.name, hi:p.hi }; }); });
   var used = setup.players.map(function(p){ return p.name.trim().toLowerCase(); });
   Object.keys(m).forEach(function(k){ if (used.indexOf(k) < 0) out.push(m[k]); });
   return out.slice(0, 8);
@@ -901,7 +907,8 @@ function profileCard(){
 function vStats(){
   var all = rounds().filter(function(r){ return r.finished; });
   var h = '<nav class="bar"><button class="link" data-act="home">‹ Overzicht</button></nav><section class="sec"><h2>Statistieken</h2>';
-  if (!all.length) return h + '<p class="muted" style="margin:0">Nog geen rondes bewaard. Sluit een ronde af, dan verschijnt hij hier.</p></section>';
+  var impBtn = '<button class="btn wide" data-act="import">Rondes importeren uit een bestand</button>';
+  if (!all.length) return h + '<p class="muted" style="margin:0">Nog geen rondes bewaard. Sluit een ronde af, dan verschijnt hij hier.</p></section>' + impBtn;
   var rs = statLim && all.length > statLim ? all.slice(0, statLim) : all;
   h += '<label class="field" for="slim">Welke rondes<select id="slim">' + [[0,'Alle rondes (' + all.length + ')'],[5,'Laatste 5 rondes'],[10,'Laatste 10 rondes'],[20,'Laatste 20 rondes']].filter(function(o){ return !o[0] || all.length > o[0]; }).map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === statLim ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
     '<p class="muted" style="margin:0">Alleen je eigen scores tellen mee, niet die van medespelers.</p></section>';
@@ -953,7 +960,7 @@ function vStats(){
     try { dt = new Date(r.date).toLocaleDateString('nl-NL', { day:'numeric', month:'short', year:'2-digit' }); } catch (e) {}
     return '<tr class="tap" data-act="card" data-id="' + esc(r.id) + '"><td><b>' + esc(dt) + '</b><br><span class="muted">' + esc(r.courseName) + ' · ' + t.played + '/' + r.holes.length + '</span></td><td><b>' + (t.played - t.picked ? t.strokes : '–') + '</b></td><td>' + (t.played - t.picked ? vsPar(t.strokes - t.par) : '–') + '</td><td>' + (t.puttHoles ? t.putts : '–') + '</td><td>' + pct(st.fwHit, st.fwN) + '</td><td>' + pct(st.gir, st.girN) + '</td></tr>';
   }).join('') + '</tbody></table></div><p class="muted" style="margin:0">Tik op een ronde voor de scorekaart. Score en putts zijn het totaal van de ingevulde holes.</p></section>';
-  return h;
+  return h + impBtn;
 }
 function withText(r){ return r.players.length > 1 ? ' · met ' + r.players.slice(1).map(function(p){ return esc(p.name); }).join(', ') : ''; }
 function fmtDate(ms){ try { return new Date(ms).toLocaleDateString('nl-NL', { weekday:'short', day:'numeric', month:'short', year:'numeric' }); } catch (e) { return ''; } }
@@ -1060,7 +1067,7 @@ function vCard(){
   var r = state.rounds[view.id]; if (!r || r.deleted) { view = { name:'home' }; return vHome(); }
   var n = r.holes.length, active = !r.finished, multi = r.players.length > 1, p0 = r.players[0], t = totals(r, p0);
   var h = '<nav class="bar"><button class="link" data-act="' + (active ? 'resume' : view.from === 'stats' ? 'stats' : 'home') + '">‹ ' + (active ? 'Terug naar hole ' + (r.cur+1) : view.from === 'stats' ? 'Statistieken' : 'Overzicht') + '</button></nav>';
-  h += banner(r.courseName, r.courseName, esc(fmtDate(r.date)) + (!multi && p0.ph != null ? ' · playing handicap ' + p0.ph : ''));
+  h += banner(r.courseName, r.courseName, esc(fmtDate(r.date)) + (!multi && p0.ph != null ? ' · playing handicap ' + p0.ph : '') + (r.src ? ' · geïmporteerd' + (srcName(r.src) ? ' uit ' + srcName(r.src) : '') : ''));
   var tap = function(j){ return active ? ' class="tap" data-act="goto" data-i="' + j + '"' : ''; };
   if (multi) {
     h += '<div class="tablewrap"><table><thead><tr><th>Hole</th><th>Par</th><th>SI</th>' + r.players.map(function(q){ return '<th>' + esc(q.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -1135,10 +1142,145 @@ function vCourse(){
   return h;
 }
 
+
+/* ---------- rondes importeren uit een bestand ----------
+   Bestand: { "app":"golfscore", "version":1, "source":"golfshot", "rounds":[ ronde, ... ] } met per ronde dezelfde velden als een ronde in deze app:
+   { id, courseName, date (ms of JJJJ-MM-DD), holes:[{ par, si }], players:[{ name, hi, tee, ph, scores, putts, fw }] }.
+   Alles wordt opnieuw opgebouwd en gecontroleerd; wat niet klopt wordt leeg gelaten of de ronde wordt overgeslagen. */
+var IMP_MAX = 5e6, imp = null, impMsg = null;
+function hasOwn(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
+function impInt(v, lo, hi){ return typeof v === 'number' && v % 1 === 0 && v >= lo && v <= hi ? v : null; }
+function impStr(v, max){ return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''; }
+function impDate(v){
+  var t = NaN, m;
+  if (typeof v === 'number') t = v;
+  else if (typeof v === 'string') { m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); t = m ? new Date(+m[1], +m[2] - 1, +m[3], 12).getTime() : Date.parse(v); }
+  return t >= 631152000000 && t <= Date.now() + 864e5 ? Math.round(t) : null;   // vanaf 1990 en niet in de toekomst
+}
+function impHash(s){ var a = 2166136261, b = 5381, i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
+/* dezelfde ronde herkennen: zelfde dag, zelfde aantal holes en dezelfde scores van de hoofdspeler */
+function impSig(r){ var d = new Date(r.date); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '|' + r.holes.length + '|' + r.players[0].scores.map(function(v){ return v == null ? '' : v; }).join(','); }
+function impLabel(v){ return typeof v === 'string' ? v.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) : ''; }
+/* maakt van een ronde uit het bestand een ronde voor deze app, of geeft de reden terug waarom dat niet kan */
+function impRound(raw, src){
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'geen ronde';
+  var hin = Array.isArray(raw.holes) ? raw.holes : [], n = hin.length, holes = [], j;
+  if (n < 1 || n > 36) return 'aantal holes klopt niet';
+  for (j = 0; j < n; j++) {
+    var hh = hin[j] && typeof hin[j] === 'object' ? hin[j] : {}, par = impInt(hh.par, 3, 6);
+    if (par == null) return 'par ontbreekt of klopt niet';
+    holes.push({ par:par, si:impInt(hh.si, 1, 36) || j + 1 });
+  }
+  var date = impDate(raw.date); if (date == null) return 'datum ontbreekt of klopt niet';
+  var pin = Array.isArray(raw.players) ? raw.players.slice(0, 4) : [];
+  if (!pin.length) return 'geen speler';
+  var players = pin.map(function(q, k){
+    q = q && typeof q === 'object' ? q : {};
+    var sc = Array.isArray(q.scores) ? q.scores : [], pu = Array.isArray(q.putts) ? q.putts : [], fw = Array.isArray(q.fw) ? q.fw : [];
+    var p = { name:impStr(q.name, 24) || (k === 0 ? 'Ik' : 'Speler ' + (k + 1)), hi:typeof q.hi === 'number' && q.hi >= -9 && q.hi <= 54 ? Math.round(q.hi * 10) / 10 : null,
+      tee:impStr(q.tee, 24), ph:impInt(q.ph, -10, 80), scores:holes.map(function(h, i){ return sc[i] === 'x' ? 'x' : impInt(sc[i], 1, 30); }) };
+    p.putts = holes.map(function(h, i){ var v = impInt(pu[i], 0, 10); return v != null && typeof p.scores[i] === 'number' && v < p.scores[i] ? v : null; });
+    if (k === 0) p.fw = holes.map(function(h, i){ return h.par > 3 && p.scores[i] != null && typeof fw[i] === 'string' && hasOwn(FW, fw[i]) ? fw[i] : null; });
+    return p;
+  });
+  if (!players[0].scores.some(function(v){ return v != null; })) return 'geen scores';
+  var r = { id:'', courseName:impStr(raw.courseName, 80) || 'Onbekende baan', holes:holes, date:date, players:players, cur:0, sel:0, finished:true, src:impLabel(raw.src) || src || 'import' };
+  var own = typeof raw.id === 'string' || typeof raw.id === 'number' ? String(raw.id).replace(/[^A-Za-z0-9-]/g, '').slice(0, 48) : '';
+  r.id = 'i-' + (own || 'h' + impHash(impSig(r) + '|' + r.courseName));
+  return r;
+}
+/* leest de tekst van een bestand: welke rondes zijn nieuw, welke staan er al in, welke zijn niet bruikbaar */
+function impRead(text, name){
+  var out = { name:impStr(name, 60) || 'bestand', add:[], dup:0, bad:{}, badN:0, err:'' }, data;
+  try { data = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e) { out.err = 'Dit bestand is niet te lezen. Kies het importbestand; de naam eindigt op .json.'; return out; }
+  if (data && data.tool === 'golfshot-export') { out.err = 'Dit is het ruwe bestand uit Golfshot. Dat moet eerst worden omgezet; kies daarna het omgezette importbestand.'; return out; }
+  var list = Array.isArray(data) ? data : data && typeof data === 'object' && Array.isArray(data.rounds) ? data.rounds : null;
+  if (!list || !list.length) { out.err = 'In dit bestand staan geen rondes.'; return out; }
+  if (list.length > 3000) { out.err = 'In dit bestand staan te veel rondes om in één keer te importeren.'; return out; }
+  var src = impLabel(Array.isArray(data) ? '' : data.source), ids = {}, sigs = {};
+  live(state.rounds).forEach(function(r){ if (r.holes && r.players && r.players[0]) sigs[impSig(r)] = 1; });
+  list.forEach(function(raw){
+    var r = impRound(raw, src);
+    if (typeof r === 'string') { out.bad[r] = (out.bad[r] || 0) + 1; out.badN++; return; }
+    var sig = impSig(r), have = hasOwn(state.rounds, r.id) && state.rounds[r.id] && !state.rounds[r.id].deleted;
+    if (have || hasOwn(ids, r.id) || hasOwn(sigs, sig)) { out.dup++; return; }
+    ids[r.id] = 1; sigs[sig] = 1; out.add.push(r);
+  });
+  out.add.sort(function(a, b){ return b.date - a.date; });
+  return out;
+}
+function impFile(f){
+  if (!f) return;
+  impMsg = null; view.confirm = false;
+  var fail = function(msg){ imp = { name:impStr(f.name, 60) || 'bestand', add:[], dup:0, bad:{}, badN:0, err:msg }; if (view.name === 'import') render(); };
+  if (f.size > IMP_MAX) { fail('Dit bestand is te groot om te importeren.'); return; }
+  var fr = new FileReader();
+  fr.onload = function(){ imp = impRead(String(fr.result || ''), f.name); if (view.name === 'import') render(); };
+  fr.onerror = function(){ fail('Het bestand kon niet worden gelezen. Probeer het opnieuw.'); };
+  fr.readAsText(f);
+}
+/* zet de nieuwe rondes erbij; lukt het bewaren op het toestel niet, dan wordt alles teruggedraaid */
+function impApply(){
+  if (!imp || !imp.add.length) return;
+  var now = Date.now(), old = {}, n = imp.add.length;
+  imp.add.forEach(function(r){ old[r.id] = hasOwn(state.rounds, r.id) ? state.rounds[r.id] : null; r.updatedAt = now; state.rounds[r.id] = r; });
+  var ok = true;
+  try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) { ok = false; }
+  if (!ok) {
+    imp.add.forEach(function(r){ if (old[r.id]) state.rounds[r.id] = old[r.id]; else delete state.rounds[r.id]; });
+    impMsg = { ok:false, text:'Importeren is niet gelukt: de rondes konden niet op dit toestel worden bewaard. Er is niets toegevoegd.' };
+  } else {
+    imp.add.forEach(function(r){ push('rounds', r); });
+    impMsg = { ok:true, text:n + (n === 1 ? ' ronde' : ' rondes') + ' geïmporteerd. ' + (n === 1 ? 'Hij telt' : 'Ze tellen') + ' nu mee in je statistieken.' };
+    imp = null;
+  }
+  render(); window.scrollTo(0, 0);
+}
+function impCount(){ return live(state.rounds).filter(function(r){ return r.src; }).length; }
+function impDelete(){
+  var now = Date.now(), n = 0;
+  live(state.rounds).forEach(function(r){ if (r.src) { r.deleted = true; r.updatedAt = now; n++; push('rounds', r); } });
+  persistLocal();
+  impMsg = { ok:true, text:n + (n === 1 ? ' geïmporteerde ronde' : ' geïmporteerde rondes') + ' verwijderd.' };
+  view.confirm = false; render(); window.scrollTo(0, 0);
+}
+function srcName(s){ return s === 'golfshot' ? 'Golfshot' : ''; }
+function vImport(){
+  var h = '<nav class="bar"><button class="link" data-act="stats">‹ Statistieken</button></nav><section class="sec"><h2>Rondes importeren</h2>' +
+    '<p class="muted" style="margin:0">Voeg rondes toe uit een importbestand, bijvoorbeeld je omgezette rondes uit Golfshot. Ze tellen daarna mee in je statistieken en staan alleen op dit toestel.</p>';
+  if (impMsg) h += '<div class="impmsg ' + (impMsg.ok ? 'ok' : 'bad') + '" role="status">' + esc(impMsg.text) + '</div>';
+  if (impMsg && impMsg.ok && !imp) h += '<button class="btn pri wide" data-act="stats">Bekijk je statistieken</button>';
+  h += '<input class="vhid" type="file" id="impfile" accept="application/json,.json,text/plain,.txt"><label class="btn ' + (imp || (impMsg && impMsg.ok) ? '' : 'pri ') + 'wide" for="impfile">' + (imp ? 'Kies een ander bestand' : 'Kies een importbestand') + '</label></section>';
+  if (imp && imp.err) h += '<section class="card sec"><h2>Niet gelukt</h2><div class="impmsg bad" role="alert">' + esc(imp.err) + '</div></section>';
+  else if (imp) {
+    var a = imp.add, n = a.length, bits = [];
+    if (imp.dup) bits.push(imp.dup + (imp.dup === 1 ? ' staat' : ' staan') + ' er al in');
+    if (imp.badN) bits.push(imp.badN + ' overgeslagen (' + Object.keys(imp.bad).map(function(k){ return esc(k) + (imp.bad[k] > 1 ? ' ' + imp.bad[k] + '×' : ''); }).join(', ') + ')');
+    h += '<section class="card sec" role="status"><h2>' + (n ? n + (n === 1 ? ' nieuwe ronde' : ' nieuwe rondes') : 'Geen nieuwe rondes') + '</h2>' +
+      '<div class="muted">In ' + esc(imp.name) + (n ? ' · van ' + esc(shortDate(a[n - 1].date)) + ' tot en met ' + esc(shortDate(a[0].date)) : '') + (bits.length ? ' · ' + bits.join(' · ') : '') + '</div>';
+    if (n) {
+      h += '<div>';
+      a.slice(0, 6).forEach(function(r){
+        var t = totals(r, r.players[0]);
+        h += '<div class="hist"><span class="grow"><b>' + esc(r.courseName) + '</b><br><span class="muted">' + esc(fmtDate(r.date)) + ' · ' + t.played + ' van ' + r.holes.length + ' holes</span></span><span class="num">' + (t.played - t.picked ? t.strokes : '–') + '</span></div>';
+      });
+      h += '</div>';
+      if (n > 6) h += '<p class="muted" style="margin:0">… en nog ' + (n - 6) + (n - 6 === 1 ? ' ronde.' : ' rondes.') + '</p>';
+      h += '<button class="btn pri wide" data-act="impdo">Importeer ' + n + (n === 1 ? ' ronde' : ' rondes') + '</button>';
+    }
+    h += '<button class="btn wide" data-act="impclear">Annuleren</button></section>';
+  }
+  var have = impCount();
+  if (have) h += '<section class="sec"><h2>Al geïmporteerd</h2><p class="muted" style="margin:0">Op dit toestel ' + (have === 1 ? 'staat 1 geïmporteerde ronde' : 'staan ' + have + ' geïmporteerde rondes') + '. Rondes die je zelf in de app hebt bijgehouden, blijven altijd staan.</p>' +
+    '<button class="btn danger wide" data-act="impdel">' + (view.confirm ? 'Zeker weten? Tik nog een keer om te verwijderen' : 'Verwijder alle geïmporteerde rondes') + '</button></section>';
+  return h;
+}
+function shortDate(ms){ try { return new Date(ms).toLocaleDateString('nl-NL', { day:'numeric', month:'short', year:'numeric' }); } catch (e) { return ''; } }
+
 function render(){
   var v = view.name;
-  $('#app').innerHTML = v === 'play' ? vPlay() : v === 'card' ? vCard() : v === 'course' ? vCourse() : v === 'stats' ? vStats() : v === 'profile' ? vProfile() : vHome();
-  var cur = view.name === 'stats' || view.name === 'card' && view.from === 'stats' ? 'stats' : 'round';
+  $('#app').innerHTML = v === 'play' ? vPlay() : v === 'card' ? vCard() : v === 'course' ? vCourse() : v === 'stats' ? vStats() : v === 'import' ? vImport() : v === 'profile' ? vProfile() : vHome();
+  var cur = view.name === 'stats' || view.name === 'import' || view.name === 'card' && view.from === 'stats' ? 'stats' : 'round';
   Array.prototype.forEach.call(document.querySelectorAll('#tabs a'), function(a){ if (a.getAttribute('data-tab') === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 
@@ -1158,11 +1300,15 @@ document.addEventListener('click', function(ev){
   var el = ev.target.closest('[data-act]'); if (!el) return;
   var a = el.getAttribute('data-act'), r = R(), id = el.getAttribute('data-id');
   if (a === 'mic') { micClick(); return; }
-  if (a !== 'delround' && a !== 'delcourse' && a !== 'dellast') view.confirm = false;
+  if (a !== 'delround' && a !== 'delcourse' && a !== 'dellast' && a !== 'impdel') view.confirm = false;
   if (a === 'home') go({ name:'home' });
   else if (a === 'resume') go({ name:'play' });
   else if (a === 'card') go({ name:'card', id:id, from:view.name === 'stats' ? 'stats' : '' });
   else if (a === 'stats') go({ name:'stats' });
+  else if (a === 'import') { imp = null; impMsg = null; go({ name:'import' }); }
+  else if (a === 'impdo') impApply();
+  else if (a === 'impclear') { imp = null; impMsg = null; render(); }
+  else if (a === 'impdel') { if (!view.confirm) { view.confirm = true; render(); } else impDelete(); }
   else if (a === 'profile') openProfile();
   else if (a === 'saveprofile') saveProfile();
   else if (a === 'fav') { state.settings.fav = sel.slice(); persistLocal(); render(); }
@@ -1217,6 +1363,7 @@ function onField(ev){
     if (t.id === 'pfh' && ev.type === 'change') render();
     return;
   }
+  if (t.id === 'impfile') { if (ev.type === 'change') impFile(t.files && t.files[0]); return; }
   if (t.id === 'keep') { state.settings.keep = t.checked; persistLocal(); }
   else if (t.id === 'speak') { state.settings.speak = t.checked; persistLocal(); }
   else if (t.id === 'c1') { hheard = { said:'', msg:'', ok:true }; sel = t.value ? [t.value] : []; if (ev.type === 'change') render(); }
