@@ -154,6 +154,20 @@ tr.tap{cursor:pointer}
 .mk.b2{outline:2px solid var(--under);outline-offset:2px}
 .mk.o2{outline:2px solid var(--over);outline-offset:2px}
 
+/* afstand tot de green */
+.gps{display:flex;flex-direction:column;gap:8px}
+.gps p{margin:0}
+.gps .link{text-align:left}
+.gps .link:disabled{color:var(--muted)}
+.gps-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gps-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;align-items:end}
+.gps-3.one{grid-template-columns:1fr}
+.gps-3 b{display:block;font-family:var(--display);font-weight:700;font-size:40px;line-height:1.05;font-variant-numeric:tabular-nums}
+.gps-3 .mid b{font-size:60px;color:var(--accent)}
+.gps-3 span{font-size:13px;color:var(--muted)}
+.gps-cr{font-size:12px;color:var(--muted)}
+.gps-cr a{color:inherit}
+
 /* sfeerbeelden */
 .fig{margin:0;position:relative}
 .art{display:block;width:100%;height:auto;border-radius:12px}
@@ -967,6 +981,187 @@ function withText(r){ return r.players.length > 1 ? ' · met ' + r.players.slice
 function fmtDate(ms){ try { return new Date(ms).toLocaleDateString('nl-NL', { weekday:'short', day:'numeric', month:'short', year:'numeric' }); } catch (e) { return ''; } }
 function slagMee(n){ return n ? n + (n === 1 ? ' slag mee' : ' slagen mee') : ''; }
 
+/* ---------- afstand tot de green ----------
+   De afstand wordt op het toestel berekend: je locatie blijft op je telefoon. Een green komt uit een van twee bronnen:
+   een punt dat je zelf hebt vastgelegd terwijl je op de green stond (blijft bewaard op dit toestel), of GolfKit
+   (voor, midden en achter; alleen voor de lopende ronde en hoogstens 24 uur bewaard, zoals GolfKit voorschrijft). */
+var GKLS = 'golfscore.gk.v1';
+var gps = { id:null, pos:null, acc:null, err:'', msg:'', blocked:false, key:'' };
+var gkv = { q:'', busy:false, msg:'', bad:false, results:null, loading:false, tried:{} };
+var gkMem;
+function distM(a, b){ var k = Math.PI / 180, x = Math.pow(Math.sin((b[0] - a[0]) * k / 2), 2) + Math.cos(a[0] * k) * Math.cos(b[0] * k) * Math.pow(Math.sin((b[1] - a[1]) * k / 2), 2); return 12742000 * Math.asin(Math.sqrt(x)); }
+function isPt(p){ return Array.isArray(p) && p.length === 2 && typeof p[0] === 'number' && typeof p[1] === 'number' && isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180; }
+/* de lussen waaruit een ronde bestaat, met hun aantal holes; oudere rondes kennen alleen de samengestelde naam */
+function segsOf(r){
+  if (Array.isArray(r.segs) && r.segs.length && r.segs.reduce(function(s, g){ return s + (g && g.h || 0); }, 0) === r.holes.length) return r.segs;
+  var parts = String(r.courseName).split(' + '), all = courses(), out = [], tot = 0;
+  parts.forEach(function(nm){ var c = all.filter(function(x){ return x.name === nm; })[0]; if (c) { out.push({ n:c.name, h:c.holes.length }); tot += c.holes.length; } });
+  return out.length === parts.length && tot === r.holes.length ? out : [{ n:String(r.courseName), h:r.holes.length }];
+}
+function segAt(r, i){ var segs = segsOf(r), o = 0; for (var k = 0; k < segs.length; k++) { if (i < o + segs[k].h) return { seg:segs[k], j:i - o }; o += segs[k].h; } return { seg:segs[0], j:i }; }
+function clubOf(r){ return segsOf(r)[0].n.split(' - ')[0]; }
+function ownGreens(){ var st = state.settings; if (!st.greens || typeof st.greens !== 'object' || Array.isArray(st.greens)) st.greens = {}; return st.greens; }
+function ownGreen(r, i){ var a = segAt(r, i), l = ownGreens()[a.seg.n], p = Array.isArray(l) ? l[a.j] : null; return isPt(p) ? p : null; }
+function gkLinks(){ var st = state.settings; if (!st.gk || typeof st.gk !== 'object' || Array.isArray(st.gk)) st.gk = {}; return st.gk; }
+function gkLink(r){ var l = gkLinks()[clubOf(r)]; return l && l.id != null ? l : null; }
+function gkDrop(){ gkMem = null; try { localStorage.removeItem(GKLS); } catch (e) {} }
+function gkCache(r){
+  if (gkMem === undefined) { try { gkMem = JSON.parse(localStorage.getItem(GKLS) || 'null'); } catch (e) { gkMem = null; } }
+  if (gkMem && (!r || gkMem.rid !== r.id || !(Date.now() - gkMem.t < 864e5) || !gkMem.greens || typeof gkMem.greens !== 'object')) gkDrop();
+  return gkMem;
+}
+function greenOf(r, i){
+  var c = gkCache(r), g = c && c.greens[i];
+  if (g && isPt(g.c)) return { c:g.c, f:isPt(g.f) ? g.f : null, b:isPt(g.b) ? g.b : null, src:'gk' };
+  var o = ownGreen(r, i); return o ? { c:o, src:'own' } : null;
+}
+function gkCall(body){
+  return fetch('/api/golf', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }).then(function(res){
+    return res.json().then(function(j){ if (!res.ok) throw new Error(j && typeof j.error === 'string' ? j.error : 'Ophalen is mislukt.'); return j; }, function(){ throw new Error('Ophalen is mislukt.'); });
+  }, function(){ throw new Error('Geen verbinding. Probeer het opnieuw zodra je bereik hebt.'); });
+}
+/* bij welk holenummer van GolfKit begint elke lus? Gekozen op de beste overeenkomst in par. */
+function gkStarts(r, hs){
+  var par = {}, o = 0, used = {}, starts = {}, same = 0, seen = 0;
+  hs.forEach(function(h){ if (h && h.n >= 1 && h.n <= 36) par[h.n] = h.par || 0; });
+  segsOf(r).forEach(function(g){
+    var best = null, top = -1, hit = 0, m = /holes (\d+)-\d+$/.exec(g.n), pref = m ? +m[1] : null;
+    [1, 10, 19, 28].forEach(function(s){
+      var miss = 0, eq = 0;
+      for (var j = 0; j < g.h; j++) { if (!((s + j) in par)) miss++; else if (par[s + j] === r.holes[o + j].par) eq++; }
+      if (miss > g.h / 2) return;
+      var sc = eq * 4 + (s === pref ? 2 : 0) + (used[s] ? 0 : 1);
+      if (sc > top) { top = sc; best = s; hit = eq; }
+    });
+    if (best != null) { starts[g.n] = best; used[best] = 1; same += hit; seen += g.h; }
+    o += g.h;
+  });
+  return { starts:starts, same:same, seen:seen };
+}
+function gkLoad(r){
+  var link = gkLink(r); if (!link || gkv.loading || gkv.tried[r.id] || gkCache(r)) return;
+  if (!link.starts || typeof link.starts !== 'object') link.starts = {};
+  gkv.loading = true; gkv.tried[r.id] = 1;
+  var need = segsOf(r).some(function(g){ return typeof link.starts[g.n] !== 'number'; });
+  var ready = !need ? Promise.resolve() : gkCall({ action:'holes', courseId:link.id }).then(function(j){
+    var st = gkStarts(r, j.holes || []).starts; Object.keys(st).forEach(function(k){ link.starts[k] = st[k]; }); persistLocal();
+  });
+  ready.then(function(){
+    var nums = [], idx = {};
+    r.holes.forEach(function(x, i){ var a = segAt(r, i), s = link.starts[a.seg.n], n = typeof s === 'number' ? s + a.j : 0; if (n >= 1 && n <= 36) { if (!idx[n]) { idx[n] = []; nums.push(n); } idx[n].push(i); } });
+    if (!nums.length) throw new Error('De holes van GolfKit passen niet op deze ronde.');
+    return gkCall({ action:'greens', courseId:link.id, holes:nums.slice(0, 18) }).then(function(j){
+      var greens = {}, cnt = 0;
+      Object.keys(j.greens || {}).forEach(function(n){ var g = j.greens[n]; if (g && isPt(g.c)) (idx[n] || []).forEach(function(i){ greens[i] = { f:g.f, c:g.c, b:g.b }; cnt++; }); });
+      if (!cnt) throw new Error('GolfKit gaf voor deze ronde geen greens terug.');
+      gkMem = { rid:r.id, t:Date.now(), greens:greens }; try { localStorage.setItem(GKLS, JSON.stringify(gkMem)); } catch (e) {}
+      gps.msg = cnt < r.holes.length ? 'GolfKit kent ' + cnt + ' van de ' + r.holes.length + ' greens van deze ronde.' : '';
+    });
+  }).catch(function(e){ gps.msg = e && e.message || 'Ophalen is mislukt.'; }).then(function(){ gkv.loading = false; updateGps(); });
+}
+function gpsStart(){
+  if (gps.id != null) return;
+  if (!navigator.geolocation) { gps.err = 'Deze browser geeft geen locatie door.'; return; }
+  gps.err = '';
+  gps.id = navigator.geolocation.watchPosition(function(p){
+    gps.pos = [p.coords.latitude, p.coords.longitude]; gps.acc = p.coords.accuracy; gps.err = ''; updateGps();
+  }, function(e){
+    if (e && e.code === 1) {
+      gpsStop(); gps.blocked = true; state.settings.gps = false; persistLocal();
+      gps.err = 'De locatie is geblokkeerd. Sta locatie toe voor deze site in de instellingen van je browser en zet de afstandsmeter daarna opnieuw aan.';
+    } else if (!gps.pos) gps.err = 'Nog geen locatie gevonden. Buiten, met vrij zicht op de lucht, lukt het meestal binnen een halve minuut.';
+    updateGps();
+  }, { enableHighAccuracy:true, maximumAge:3000, timeout:30000 });
+}
+function gpsStop(){ if (gps.id != null) { try { navigator.geolocation.clearWatch(gps.id); } catch (e) {} } gps.id = null; gps.pos = null; gps.acc = null; }
+function gpsHTML(r, i){
+  if (!state.settings.gps) return (gps.err ? '<p class="impmsg bad" role="alert">' + esc(gps.err) + '</p>' : '') + '<button class="btn wide" data-act="gpson">Afstand tot de green tonen</button>';
+  var g = greenOf(r, i), link = gkLink(r), sharp = gps.pos && gps.acc != null && gps.acc <= 30;
+  var nb = function(k, p){ return '<b data-n="' + k + '">' + Math.round(distM(gps.pos, p)) + '</b>'; };
+  var h = '<div class="gps-h"><b>Afstand tot de green</b><button class="link" data-act="gpsoff">Uit</button></div>';
+  if (gps.err) h += '<p class="impmsg bad" role="alert">' + esc(gps.err) + '</p>';
+  else if (!gps.pos) h += '<p class="muted">Locatie zoeken…</p>';
+  else if (!g) h += '<p class="muted">Van hole ' + (i+1) + ' is nog geen green bekend.</p>';
+  else if (distM(gps.pos, g.c) > 1500) h += '<p class="muted">Je bent meer dan anderhalve kilometer van deze green. Sta je op de goede hole?</p>';
+  else if (g.f && g.b) h += '<div class="gps-3"><div>' + nb('f', g.f) + '<span>voor</span></div><div class="mid">' + nb('c', g.c) + '<span>midden</span></div><div>' + nb('b', g.b) + '<span>achter</span></div></div>';
+  else h += '<div class="gps-3 one"><div class="mid">' + nb('c', g.c) + '<span>' + (g.src === 'own' ? 'tot het punt dat je op deze green hebt vastgelegd' : 'tot het midden van de green') + '</span></div></div>';
+  if (gps.pos && !gps.err) h += '<p class="muted">In meters · gps tot op <span data-n="a">' + Math.round(gps.acc) + '</span> m nauwkeurig</p>';
+  if (gps.pos && !gps.err && (!g || g.src === 'own')) {
+    h += g ? '<button class="link" data-act="gpsmark"' + (sharp ? '' : ' disabled') + '>Ik sta nu op de green: leg opnieuw vast</button>'
+      : '<button class="btn wide" data-act="gpsmark"' + (sharp ? '' : ' disabled') + '>Ik sta op de green: leg vast</button>';
+    if (!sharp) h += '<p class="muted">Vastleggen kan zodra de gps tot op 30 m nauwkeurig is.</p>';
+    else if (!g) h += '<p class="muted">Leg elke green één keer vast, het liefst in het midden. Daarna zie je op deze hole altijd de afstand.</p>';
+  }
+  if (gps.msg) h += '<p class="muted" role="status">' + esc(gps.msg) + '</p>';
+  if (gkv.loading) h += '<p class="muted" role="status">Greens ophalen bij GolfKit…</p>';
+  else if (link && !gkCache(r)) h += '<button class="link" data-act="gkretry">Greens van GolfKit opnieuw ophalen</button>';
+  h += '<button class="link" data-act="gk">' + (link ? 'GolfKit: ' + esc(link.name) + ' (wijzig)' : 'Zoek deze baan bij GolfKit') + '</button>';
+  if (g && g.src === 'gk') h += '<p class="gps-cr">Data by Grassy · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>';
+  h += '<p class="gps-cr">Afstanden zijn schattingen. Gebruik ze in een wedstrijd alleen als de plaatselijke regels een afstandsmeter toestaan.</p>';
+  return h;
+}
+function gpsKey(html){ return html.replace(/(data-n="\w+")>[^<]*</g, '$1><'); }
+function gpsBox(r, i){ var html = gpsHTML(r, i); gps.key = gpsKey(html); return '<section class="gps' + (state.settings.gps ? ' card' : '') + '" id="gps" aria-label="Afstand tot de green">' + html + '</section>'; }
+/* een nieuwe meting ververst alleen de getallen, zodat een knop niet onder je vinger wordt vervangen */
+function updateGps(){
+  var el = $('#gps'), r = R(); if (!el || !r || view.name !== 'play') return;
+  var html = gpsHTML(r, Math.min(r.cur, r.holes.length - 1)), key = gpsKey(html);
+  if (key !== gps.key || !el.firstChild) { gps.key = key; el.className = 'gps' + (state.settings.gps ? ' card' : ''); el.innerHTML = html; return; }
+  var t = document.createElement('div'); t.innerHTML = html;
+  Array.prototype.forEach.call(t.querySelectorAll('[data-n]'), function(n){ var o = el.querySelector('[data-n="' + n.getAttribute('data-n') + '"]'); if (o && o.textContent !== n.textContent) o.textContent = n.textContent; });
+}
+function gpsMark(r){
+  if (!gps.pos || gps.acc == null || gps.acc > 30) return;
+  var i = Math.min(r.cur, r.holes.length - 1), a = segAt(r, i), all = ownGreens(), l = Array.isArray(all[a.seg.n]) ? all[a.seg.n] : (all[a.seg.n] = []);
+  while (l.length < a.seg.h) l.push(null);
+  l[a.j] = [Math.round(gps.pos[0] * 1e6) / 1e6, Math.round(gps.pos[1] * 1e6) / 1e6];
+  persistLocal(); gps.msg = 'Green van hole ' + (i+1) + ' vastgelegd. Die blijft bewaard op dit toestel.'; render();
+}
+function gkSearch(body){
+  if (gkv.busy) return;
+  gkv.busy = true; gkv.msg = ''; gkv.bad = false; gkv.results = null; render();
+  body.action = 'search';
+  gkCall(body).then(function(j){
+    gkv.results = Array.isArray(j.results) ? j.results : [];
+    if (j.unknown) { gkv.msg = 'GolfKit gaf een antwoord dat de app niet kan lezen.'; gkv.bad = true; }
+  }, function(e){ gkv.msg = e.message; gkv.bad = true; }).then(function(){ gkv.busy = false; if (view.name === 'gk') render(); });
+}
+function gkPick(c){
+  var r = R(); if (!r || gkv.busy) return;
+  gkv.busy = true; gkv.msg = ''; gkv.bad = false; render();
+  gkCall({ action:'holes', courseId:c.id }).then(function(j){
+    var hs = Array.isArray(j.holes) ? j.holes : [], st = gkStarts(r, hs);
+    if (!hs.length) throw new Error('Van deze baan heeft GolfKit geen holes ingetekend.');
+    if (!Object.keys(st.starts).length) throw new Error('De ' + hs.length + ' holes van GolfKit passen niet op deze ronde.');
+    gkLinks()[clubOf(r)] = { id:c.id, name:String(c.name).slice(0, 80), starts:st.starts };
+    persistLocal(); gkDrop(); delete gkv.tried[r.id];
+    gps.msg = 'Gekoppeld aan ' + c.name + '.' + (st.same < st.seen ? ' Let op: op ' + (st.seen - st.same) + ' van de ' + st.seen + ' holes wijkt de par bij GolfKit af. Controleer de afstanden op de eerste holes.' : '');
+    gkv.busy = false; go({ name:'play' });
+  }).catch(function(e){ gkv.busy = false; gkv.msg = e && e.message || 'Ophalen is mislukt.'; gkv.bad = true; if (view.name === 'gk') render(); });
+}
+function vGk(){
+  var r = R(); if (!r) { view = { name:'home' }; return vHome(); }
+  var club = clubOf(r), link = gkLink(r), dis = gkv.busy ? ' disabled' : '';
+  var h = '<nav class="bar"><button class="link" data-act="resume">‹ Terug naar de ronde</button></nav><section class="sec"><h2>Baan zoeken bij GolfKit</h2>' +
+    '<p class="muted" style="margin:0">GolfKit heeft van een deel van de banen de greens ingetekend. Staat ' + esc(club) + ' erbij, dan zie je de afstand tot voor, midden en achter van de green zonder zelf iets vast te leggen. Staat de baan er niet bij, dan leg je de greens zelf vast op het holescherm.</p>';
+  if (link) h += '<p class="impmsg ok" style="margin:0">Nu gekoppeld aan ' + esc(link.name) + '.</p><button class="btn wide" data-act="gkunlink">Koppeling verwijderen</button>';
+  h += '<label class="field" for="gkq">Naam van de baan<input id="gkq" type="search" maxlength="80" autocomplete="off" enterkeyhint="search" value="' + esc(gkv.q) + '"></label>' +
+    '<div class="row"><button class="btn pri" data-act="gksearch"' + dis + '>Zoek op naam</button><button class="btn" data-act="gknear"' + (gps.pos ? dis : ' disabled') + '>Zoek in de buurt</button></div>' +
+    '<p class="muted" style="margin:0">' + (gps.pos ? 'Zoeken in de buurt stuurt je locatie, afgerond op ongeveer een kilometer, naar GolfKit.' : 'Zoeken in de buurt kan zodra de afstandsmeter aan staat en je locatie gevonden is.') + '</p>';
+  if (gkv.busy) h += '<p class="muted" role="status" style="margin:0">Bezig met ophalen…</p>';
+  if (gkv.msg) h += '<p class="impmsg ' + (gkv.bad ? 'bad' : 'ok') + '" role="' + (gkv.bad ? 'alert' : 'status') + '" style="margin:0">' + esc(gkv.msg) + '</p>';
+  if (gkv.results && !gkv.results.length && !gkv.msg) h += '<p class="muted" role="status" style="margin:0">Geen banen gevonden. Probeer een korter deel van de naam, of zoek in de buurt.</p>';
+  if (gkv.results && gkv.results.length) {
+    h += '<section class="list" aria-label="Gevonden banen">';
+    gkv.results.forEach(function(c, k){
+      var sub = [c.place, c.km != null ? one(c.km) + ' km' : '', c.maps ? 'holes ingetekend' : 'geen holes ingetekend'].filter(Boolean).join(' · ');
+      h += '<button class="prow" data-act="gkpick" data-k="' + k + '"' + (c.maps && !gkv.busy ? '' : ' disabled') + '><span class="grow"><b>' + esc(c.name) + '</b><span class="muted">' + esc(sub) + '</span></span></button>';
+    });
+    h += '</section><p class="gps-cr">Data by Grassy · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>';
+  }
+  return h + '</section>';
+}
+
 function vPlay(){
   var r = R(); if (!r) { view = { name:'home' }; return vHome(); }
   var n = r.holes.length, i = Math.min(r.cur, n-1), hole = r.holes[i], multi = r.players.length > 1;
@@ -976,6 +1171,8 @@ function vPlay(){
     '<div class="hole-mid"><div class="hole-n">Hole ' + (i+1) + '<small> van ' + n + '</small></div><div class="hole-meta">Par ' + hole.par + ' · SI ' + hole.si + (!multi && rc ? ' · ' + slagMee(rc) : '') + '</div></div>' +
     '<button class="arrow" data-act="next" aria-label="Volgende hole"' + (i === n-1 ? ' disabled' : '') + '>›</button></section>';
   h += holeFig(hole.par, r.courseName + '#' + i);
+  if (state.settings.gps) { if (gps.id == null && !gps.blocked) gpsStart(); gkLoad(r); }
+  h += gpsBox(r, i);
   if (multi) {
     h += '<section class="list" aria-label="Spelers">';
     r.players.forEach(function(q, k){
@@ -1322,19 +1519,20 @@ function shortDate(ms){ try { return new Date(ms).toLocaleDateString('nl-NL', { 
 
 function render(){
   var v = view.name;
-  $('#app').innerHTML = v === 'play' ? vPlay() : v === 'card' ? vCard() : v === 'course' ? vCourse() : v === 'stats' ? vStats() : v === 'import' ? vImport() : v === 'profile' ? vProfile() : vHome();
+  $('#app').innerHTML = v === 'play' ? vPlay() : v === 'card' ? vCard() : v === 'course' ? vCourse() : v === 'stats' ? vStats() : v === 'import' ? vImport() : v === 'gk' ? vGk() : v === 'profile' ? vProfile() : vHome();
   var cur = view.name === 'stats' || view.name === 'import' || view.name === 'card' && view.from === 'stats' ? 'stats' : 'round';
   Array.prototype.forEach.call(document.querySelectorAll('#tabs a'), function(a){ if (a.getAttribute('data-tab') === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 
 /* ---------- bediening ---------- */
-function go(v){ if (v.name === 'home' && !sel.length) sel = favSel(); if (v.name !== 'home') profSaved = false; view = v; render(); window.scrollTo(0,0); }
+function go(v){ if (v.name === 'home' && !sel.length) sel = favSel(); if (v.name !== 'home') profSaved = false; if (v.name !== 'play' && v.name !== 'gk') gpsStop(); view = v; render(); window.scrollTo(0,0); }
 /* sluit de lopende ronde af en ga naar het hoofdscherm; een ronde zonder invoer wordt niet bewaard */
 function finishRound(){
   var r = R(); if (!r) return;
   if (dict && dict.active()) dict.stop().catch(function(){});
   var any = r.players.some(function(p){ return p.scores.some(function(v){ return v != null; }) || p.putts.some(function(v){ return v != null; }); });
   r.finished = true; if (!any) r.deleted = true;
+  gpsStop(); gkDrop(); gps.msg = '';
   lastDone = any ? r.id : null;
   saveRound(r); quiet(); go({ name:'home' });
 }
@@ -1379,8 +1577,16 @@ document.addEventListener('click', function(ev){
   else if (a === 'reopen') { var r3 = state.rounds[view.id]; if (r3) { closeOthers(r3.id); r3.finished = false; saveRound(r3); go({ name:'play' }); } }
   else if (!r) return;
   else if (a === 'finish') finishRound();
-  else if (a === 'prev' || a === 'next') { var t = r.cur + (a === 'next' ? 1 : -1); if (t >= 0 && t < r.holes.length) { r.cur = t; r.sel = 0; saveRound(r); quiet(); render(); } }
-  else if (a === 'goto') { r.cur = +el.getAttribute('data-i'); saveRound(r); quiet(); go({ name:'play' }); }
+  else if (a === 'prev' || a === 'next') { var t = r.cur + (a === 'next' ? 1 : -1); if (t >= 0 && t < r.holes.length) { r.cur = t; r.sel = 0; gps.msg = ''; saveRound(r); quiet(); render(); } }
+  else if (a === 'gpson') { state.settings.gps = true; persistLocal(); gps.blocked = false; gps.err = ''; gps.msg = ''; render(); }
+  else if (a === 'gpsoff') { state.settings.gps = false; persistLocal(); gpsStop(); gps.err = ''; gps.msg = ''; render(); }
+  else if (a === 'gpsmark') gpsMark(r);
+  else if (a === 'gkretry') { delete gkv.tried[r.id]; gps.msg = ''; gkLoad(r); updateGps(); }
+  else if (a === 'gk') { gkv.q = clubOf(r); gkv.msg = ''; gkv.bad = false; gkv.results = null; go({ name:'gk' }); }
+  else if (a === 'gksearch' || a === 'gknear') { var gq = $('#gkq'); if (gq) gkv.q = gq.value.trim(); if (a === 'gknear') { if (gps.pos) gkSearch({ latitude:gps.pos[0], longitude:gps.pos[1] }); } else if (gkv.q.length < 3) { gkv.msg = 'Typ minstens drie letters van de baannaam.'; gkv.bad = true; gkv.results = null; render(); } else gkSearch({ query:gkv.q }); }
+  else if (a === 'gkpick') { var gc = gkv.results && gkv.results[+el.getAttribute('data-k')]; if (gc && gc.maps) gkPick(gc); }
+  else if (a === 'gkunlink') { delete gkLinks()[clubOf(r)]; persistLocal(); gkDrop(); gps.msg = ''; gkv.msg = 'De koppeling is verwijderd.'; gkv.bad = false; render(); }
+  else if (a === 'goto') { r.cur = +el.getAttribute('data-i'); gps.msg = ''; saveRound(r); quiet(); go({ name:'play' }); }
   else if (a === 'selp') { r.sel = +el.getAttribute('data-k'); saveRound(r); render(); }
   else if (a === 'set') {
     var v = el.getAttribute('data-v'), sc = v === '' ? null : v === 'x' ? 'x' : +v, was = r.players[r.sel].scores[r.cur];
@@ -1394,6 +1600,7 @@ document.addEventListener('click', function(ev){
   else if (a === 'cmd') { var inp = $('#cmd'); if (inp && inp.value.trim()) { var tx = inp.value; inp.value = ''; handleText(tx); } }
 });
 document.addEventListener('keydown', function(ev){
+  if (ev.key === 'Enter' && ev.target.id === 'gkq') { ev.preventDefault(); var gb = document.querySelector('[data-act="gksearch"]'); if (gb) gb.click(); return; }
   if (ev.key === 'Enter' && ev.target.id === 'cmd') { ev.preventDefault(); var tx = ev.target.value; ev.target.value = ''; handleText(tx); }
 });
 function onField(ev){
@@ -1447,7 +1654,7 @@ function startRound(){
       scores:holes.map(function(){ return null; }), putts:holes.map(function(){ return null; }) };
   });
   if (players[0].tee) { state.settings.tee = players[0].tee; }
-  var r = { id:uid('r'), courseName:cs.map(function(c){ return c.name; }).join(' + '), holes:holes, date:Date.now(), players:players, cur:0, sel:0, finished:false };
+  var r = { id:uid('r'), courseName:cs.map(function(c){ return c.name; }).join(' + '), holes:holes, date:Date.now(), players:players, cur:0, sel:0, finished:false, segs:cs.map(function(c){ return { n:c.name, h:c.holes.length }; }) };
   saveRound(r); sel = []; setup.players = [setup.players[0]]; quiet(); go({ name:'play' });
 }
 function saveCourse(){

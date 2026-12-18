@@ -6,6 +6,9 @@
     "api/chat.js": {
       "includeFiles": "api/system-prompt.txt",
       "maxDuration": 60
+    },
+    "api/golf.js": {
+      "maxDuration": 30
     }
   }
 }
